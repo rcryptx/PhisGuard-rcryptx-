@@ -4,10 +4,15 @@ import {
   type Server,
   type ServerResponse,
 } from "node:http";
+import { isIP } from "node:net";
 import { ApiError, GoogleGenAI } from "@google/genai";
 
 const DEFAULT_MODEL = "gemini-3.6-flash";
 const MAX_BODY_BYTES = 32 * 1024;
+const DEFAULT_BODY_TIMEOUT_MS = 5_000;
+const DEFAULT_SERVER_HEADERS_TIMEOUT_MS = 10_000;
+const DEFAULT_SERVER_REQUEST_TIMEOUT_MS = 30_000;
+const DEFAULT_SERVER_KEEP_ALIVE_TIMEOUT_MS = 5_000;
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_MESSAGES = 12;
 const MAX_NAME_LENGTH = 48;
@@ -19,6 +24,13 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const RATE_WINDOW_MS = 60_000;
 const DEFAULT_RATE_LIMIT = 8;
 const MAX_RATE_LIMIT_ENTRIES = 5000;
+const RATE_LIMIT_PRUNE_INTERVAL = 64;
+const LOCAL_DEV_ORIGINS = new Set([
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "http://localhost:4173",
+  "http://127.0.0.1:4173",
+]);
 const PAGE_CONTEXTS = new Set([
   "Home",
   "Learning Centre",
@@ -67,7 +79,12 @@ export interface ZynxServerOptions {
   now?: () => number;
   rateLimit?: number;
   rateWindowMs?: number;
+  maxRateLimitEntries?: number;
   timeoutMs?: number;
+  bodyTimeoutMs?: number;
+  trustProxy?: boolean;
+  allowedOrigins?: string[];
+  allowDevOrigins?: boolean;
 }
 
 export class ZynxServiceError extends Error {
@@ -329,17 +346,174 @@ function writeJson(
   response: ServerResponse,
   statusCode: number,
   data: Record<string, unknown>,
+  extraHeaders: Record<string, string> = {},
 ) {
   response.writeHead(statusCode, {
     "Cache-Control": "no-store",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
     "Content-Type": "application/json; charset=utf-8",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Referrer-Policy": "no-referrer",
     "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    ...extraHeaders,
   });
   response.end(JSON.stringify(data));
 }
 
-async function readJsonBody(request: IncomingMessage) {
-  const contentType = request.headers["content-type"]?.split(";")[0]?.trim();
+function getHeaderValue(
+  header: string | string[] | undefined,
+): string | undefined {
+  if (typeof header === "string") return header;
+  if (Array.isArray(header) && header.length > 0) return header[0];
+  return undefined;
+}
+
+function normalizeIp(rawIp: string | undefined): string | null {
+  if (!rawIp) return null;
+  let candidate = rawIp.trim();
+  if (candidate.startsWith("[") && candidate.includes("]")) {
+    candidate = candidate.slice(1, candidate.indexOf("]"));
+  }
+  if (candidate.startsWith("::ffff:")) {
+    const mapped = candidate.slice("::ffff:".length);
+    if (isIP(mapped) === 4) candidate = mapped;
+  }
+  return isIP(candidate) !== 0 ? candidate : null;
+}
+
+function getClientIp(request: IncomingMessage, trustProxy: boolean): string {
+  if (trustProxy) {
+    const forwardedFor = getHeaderValue(request.headers["x-forwarded-for"]);
+    if (forwardedFor) {
+      // Take the rightmost entry added by the immediate trusted proxy rather
+      // than the leftmost client-supplied header value.
+      const entries = forwardedFor.split(",");
+      for (let index = entries.length - 1; index >= 0; index -= 1) {
+        const parsed = normalizeIp(entries[index]);
+        if (parsed) return parsed;
+      }
+    }
+    const realIp = normalizeIp(getHeaderValue(request.headers["x-real-ip"]));
+    if (realIp) return realIp;
+  }
+  return normalizeIp(request.socket.remoteAddress) ?? "unknown";
+}
+
+function parseOriginList(raw: string | undefined): Set<string> {
+  const origins = new Set<string>();
+  if (!raw) return origins;
+  for (const item of raw.split(",")) {
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        origins.add(parsed.origin);
+      }
+    } catch {
+      continue;
+    }
+  }
+  return origins;
+}
+
+function isLoopbackHost(hostHeader: string | undefined): boolean {
+  if (!hostHeader) return false;
+  const hostname = hostHeader.split(":")[0]?.toLowerCase();
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+}
+
+function getExpectedOrigin(
+  request: IncomingMessage,
+  trustProxy: boolean,
+): string | null {
+  const host =
+    (trustProxy ? getHeaderValue(request.headers["x-forwarded-host"]) : undefined)
+      ?.split(",")[0]
+      ?.trim() || getHeaderValue(request.headers.host)?.trim();
+  if (!host || host.includes("@") || /\s/.test(host)) return null;
+
+  const forwardedProto = trustProxy
+    ? getHeaderValue(request.headers["x-forwarded-proto"])?.split(",")[0]?.trim().toLowerCase()
+    : undefined;
+  const protocol =
+    forwardedProto === "http" || forwardedProto === "https"
+      ? forwardedProto
+      : "encrypted" in request.socket && request.socket.encrypted
+        ? "https"
+        : "http";
+
+  try {
+    return new URL(`${protocol}://${host}`).origin;
+  } catch {
+    return null;
+  }
+}
+
+function isAllowedOriginRequest(
+  request: IncomingMessage,
+  options: {
+    trustProxy: boolean;
+    allowedOrigins: Set<string>;
+    allowDevOrigins: boolean;
+  },
+): boolean {
+  const secFetchSite = getHeaderValue(request.headers["sec-fetch-site"])?.trim().toLowerCase();
+  const originHeader = getHeaderValue(request.headers.origin)?.trim();
+
+  if (originHeader !== undefined) {
+    if (originHeader === "" || originHeader === "null") return false;
+    let parsedOrigin: string;
+    try {
+      const url = new URL(originHeader);
+      if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+      parsedOrigin = url.origin;
+    } catch {
+      return false;
+    }
+
+    if (options.allowedOrigins.has(parsedOrigin)) return true;
+    const expectedOrigin = getExpectedOrigin(request, options.trustProxy);
+    if (expectedOrigin && parsedOrigin === expectedOrigin) {
+      return secFetchSite !== "cross-site";
+    }
+    if (
+      options.allowDevOrigins &&
+      isLoopbackHost(getHeaderValue(request.headers.host)) &&
+      LOCAL_DEV_ORIGINS.has(parsedOrigin) &&
+      secFetchSite !== "cross-site"
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  // Deliberately permit requests without an Origin header (e.g., same-origin
+  // clients that omit Origin, curl, and Node test callers) unless browser
+  // metadata explicitly marks the request as cross-site.
+  return secFetchSite !== "cross-site";
+}
+
+function parseRequestPathname(rawUrl: string | undefined): string | null {
+  const target = rawUrl ?? "/";
+  if (target.startsWith("//")) return null;
+  try {
+    return new URL(target, "http://localhost").pathname;
+  } catch {
+    return null;
+  }
+}
+
+async function readJsonBody(
+  request: IncomingMessage,
+  bodyTimeoutMs: number,
+): Promise<unknown> {
+  const contentType = request.headers["content-type"]
+    ?.split(";")[0]
+    ?.trim()
+    .toLowerCase();
   if (contentType !== "application/json") {
     throw new ZynxServiceError(
       415,
@@ -347,66 +521,167 @@ async function readJsonBody(request: IncomingMessage) {
       "Send this request as JSON.",
     );
   }
-  const declaredLength = Number(request.headers["content-length"]);
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
-    request.resume();
-    throw new ZynxServiceError(
-      413,
-      "request_too_large",
-      "The ZYNX request is too large.",
-    );
+
+  const rawLength = request.headers["content-length"];
+  if (rawLength !== undefined) {
+    const declaredLength = Number(rawLength);
+    if (!Number.isInteger(declaredLength) || declaredLength < 0) {
+      throw new ZynxServiceError(
+        400,
+        "invalid_content_length",
+        "The request Content-Length header is invalid.",
+      );
+    }
+    if (declaredLength > MAX_BODY_BYTES) {
+      request.pause();
+      throw new ZynxServiceError(
+        413,
+        "request_too_large",
+        "The ZYNX request is too large.",
+      );
+    }
   }
 
-  const chunks: Buffer[] = [];
-  let totalBytes = 0;
-  let tooLarge = false;
-  for await (const chunk of request) {
-    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-    totalBytes += buffer.length;
-    if (totalBytes > MAX_BODY_BYTES) {
-      tooLarge = true;
-      chunks.length = 0;
-      continue;
-    }
-    if (!tooLarge) chunks.push(buffer);
-  }
-  if (tooLarge) {
-    throw new ZynxServiceError(
-      413,
-      "request_too_large",
-      "The ZYNX request is too large.",
-    );
-  }
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
-  } catch {
-    throw new ZynxServiceError(
-      400,
-      "invalid_json",
-      "The request body is not valid JSON.",
-    );
-  }
+  return await new Promise<unknown>((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+    let settled = false;
+
+    const cleanup = () => {
+      clearTimeout(timer);
+      request.off("data", onData);
+      request.off("end", onEnd);
+      request.off("error", onError);
+      request.off("aborted", onAborted);
+    };
+
+    const fail = (error: ZynxServiceError) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      request.pause();
+      reject(error);
+    };
+
+    const timer = setTimeout(() => {
+      fail(
+        new ZynxServiceError(
+          408,
+          "request_timeout",
+          "The ZYNX request timed out while reading the body.",
+        ),
+      );
+    }, bodyTimeoutMs);
+
+    const onData = (chunk: Buffer | string) => {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      totalBytes += buffer.length;
+      if (totalBytes > MAX_BODY_BYTES) {
+        chunks.length = 0;
+        fail(
+          new ZynxServiceError(
+            413,
+            "request_too_large",
+            "The ZYNX request is too large.",
+          ),
+        );
+        return;
+      }
+      chunks.push(buffer);
+    };
+
+    const onEnd = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown);
+      } catch {
+        reject(
+          new ZynxServiceError(
+            400,
+            "invalid_json",
+            "The request body is not valid JSON.",
+          ),
+        );
+      }
+    };
+
+    const onError = () => {
+      fail(
+        new ZynxServiceError(
+          400,
+          "invalid_request_stream",
+          "The request body could not be read.",
+        ),
+      );
+    };
+
+    const onAborted = () => {
+      fail(
+        new ZynxServiceError(
+          400,
+          "request_aborted",
+          "The request was closed before completion.",
+        ),
+      );
+    };
+
+    request.on("data", onData);
+    request.on("end", onEnd);
+    request.on("error", onError);
+    request.on("aborted", onAborted);
+  });
 }
 
+/**
+ * In-memory per-instance rate limiter suitable for single-process Node servers
+ * and warm serverless containers. Not shared across distributed instances.
+ */
 function createRateLimiter(options: ZynxServerOptions) {
   const windows = new Map<string, { startedAt: number; count: number }>();
   const now = options.now ?? Date.now;
   const maxRequests = options.rateLimit ?? DEFAULT_RATE_LIMIT;
   const windowMs = options.rateWindowMs ?? RATE_WINDOW_MS;
+  const maxEntries = Math.max(1, options.maxRateLimitEntries ?? MAX_RATE_LIMIT_ENTRIES);
+  let checksSincePrune = 0;
+
+  const pruneExpired = (currentTime: number) => {
+    for (const [entryKey, window] of windows) {
+      if (currentTime - window.startedAt >= windowMs) {
+        windows.delete(entryKey);
+      }
+    }
+  };
 
   return (key: string) => {
     const currentTime = now();
-    for (const [entryKey, window] of windows) {
-      if (currentTime - window.startedAt >= windowMs) windows.delete(entryKey);
+    checksSincePrune += 1;
+    if (checksSincePrune >= RATE_LIMIT_PRUNE_INTERVAL) {
+      checksSincePrune = 0;
+      pruneExpired(currentTime);
     }
+
     let current = windows.get(key);
-    if (!current && windows.size >= MAX_RATE_LIMIT_ENTRIES) {
-      return Math.max(1, Math.ceil(windowMs / 1000));
+    if (current && currentTime - current.startedAt >= windowMs) {
+      windows.delete(key);
+      current = undefined;
     }
-    if (!current || currentTime - current.startedAt >= windowMs) {
+
+    if (!current) {
+      if (windows.size >= maxEntries) {
+        pruneExpired(currentTime);
+      }
+      if (windows.size >= maxEntries) {
+        const oldestKey = windows.keys().next().value;
+        if (oldestKey !== undefined) {
+          windows.delete(oldestKey);
+        }
+      }
       current = { startedAt: currentTime, count: 0 };
       windows.set(key, current);
     }
+
     if (current.count >= maxRequests) {
       return Math.max(
         1,
@@ -422,46 +697,100 @@ export function createZynxServer(options: ZynxServerOptions = {}): Server {
   const apiKey = configuredApiKey(options.apiKey ?? process.env.GEMINI_API_KEY);
   const model = options.model ?? process.env.GEMINI_MODEL ?? DEFAULT_MODEL;
   const isConfigured = apiKey !== null && validModel(model);
+  const trustProxy =
+    options.trustProxy ?? process.env.TRUST_PROXY?.trim() === "true";
+  const allowedOrigins = options.allowedOrigins
+    ? new Set(options.allowedOrigins)
+    : parseOriginList(process.env.ALLOWED_ORIGINS);
+  const allowDevOrigins =
+    options.allowDevOrigins ?? process.env.NODE_ENV !== "production";
+  const bodyTimeoutMs = options.bodyTimeoutMs ?? DEFAULT_BODY_TIMEOUT_MS;
   const checkRateLimit = createRateLimiter(options);
 
-  return createServer(async (request, response) => {
-    const path = new URL(request.url ?? "/", "http://localhost").pathname;
-    if (path === "/api/zynx/status" && request.method === "GET") {
-      writeJson(response, 200, { configured: isConfigured });
-      return;
-    }
-    if (path !== "/api/zynx/chat") {
-      writeJson(response, 404, {
-        error: { code: "not_found", message: "API endpoint not found." },
-      });
-      return;
-    }
-    if (request.method !== "POST") {
-      writeJson(response, 405, {
-        error: {
-          code: "method_not_allowed",
-          message: "Use POST for chat requests.",
-        },
-      });
-      return;
-    }
-
-    const retryAfter = checkRateLimit(
-      request.socket.remoteAddress ?? "unknown",
-    );
-    if (retryAfter !== null) {
-      response.setHeader("Retry-After", String(retryAfter));
-      writeJson(response, 429, {
-        error: {
-          code: "rate_limited",
-          message: "Too many ZYNX requests. Wait a moment and try again.",
-        },
-      });
-      return;
-    }
-
+  const server = createServer(async (request, response) => {
     try {
-      const body = await readJsonBody(request);
+      const path = parseRequestPathname(request.url);
+      if (path === null) {
+        writeJson(response, 400, {
+          error: { code: "invalid_request", message: "The request URL is invalid." },
+        });
+        return;
+      }
+
+      if (path === "/api/zynx/status") {
+        if (request.method !== "GET") {
+          writeJson(
+            response,
+            405,
+            {
+              error: {
+                code: "method_not_allowed",
+                message: "Use GET for status requests.",
+              },
+            },
+            { Allow: "GET" },
+          );
+          return;
+        }
+        writeJson(response, 200, { configured: isConfigured });
+        return;
+      }
+
+      if (path !== "/api/zynx/chat") {
+        writeJson(response, 404, {
+          error: { code: "not_found", message: "API endpoint not found." },
+        });
+        return;
+      }
+
+      if (request.method !== "POST") {
+        writeJson(
+          response,
+          405,
+          {
+            error: {
+              code: "method_not_allowed",
+              message: "Use POST for chat requests.",
+            },
+          },
+          { Allow: "POST" },
+        );
+        return;
+      }
+
+      if (
+        !isAllowedOriginRequest(request, {
+          trustProxy,
+          allowedOrigins,
+          allowDevOrigins,
+        })
+      ) {
+        writeJson(response, 403, {
+          error: {
+            code: "forbidden_origin",
+            message: "Cross-origin ZYNX requests are not permitted.",
+          },
+        });
+        return;
+      }
+
+      const retryAfter = checkRateLimit(getClientIp(request, trustProxy));
+      if (retryAfter !== null) {
+        writeJson(
+          response,
+          429,
+          {
+            error: {
+              code: "rate_limited",
+              message: "Too many ZYNX requests. Wait a moment and try again.",
+            },
+          },
+          { "Retry-After": String(retryAfter) },
+        );
+        return;
+      }
+
+      const body = await readJsonBody(request, bodyTimeoutMs);
       const validation = validateChatRequest(body);
       if (!validation.valid) {
         writeJson(response, 400, {
@@ -472,12 +801,29 @@ export function createZynxServer(options: ZynxServerOptions = {}): Server {
       const reply = await generateGeminiReply(validation.value, options);
       writeJson(response, 200, { reply });
     } catch (error) {
+      if (response.headersSent || response.writableEnded) return;
+
       if (error instanceof ZynxServiceError) {
-        writeJson(response, error.status, {
-          error: { code: error.code, message: error.message },
-        });
+        const closeHeaders: Record<string, string> =
+          error.status === 408 || error.status === 413
+            ? { Connection: "close" }
+            : {};
+        writeJson(
+          response,
+          error.status,
+          { error: { code: error.code, message: error.message } },
+          closeHeaders,
+        );
+        if (error.status === 408 || error.status === 413) {
+          response.once("finish", () => {
+            setTimeout(() => {
+              if (!request.destroyed) request.destroy();
+            }, 100).unref();
+          });
+        }
         return;
       }
+
       writeJson(response, 500, {
         error: {
           code: "internal_error",
@@ -486,6 +832,12 @@ export function createZynxServer(options: ZynxServerOptions = {}): Server {
       });
     }
   });
+
+  server.headersTimeout = DEFAULT_SERVER_HEADERS_TIMEOUT_MS;
+  server.requestTimeout = DEFAULT_SERVER_REQUEST_TIMEOUT_MS;
+  server.keepAliveTimeout = DEFAULT_SERVER_KEEP_ALIVE_TIMEOUT_MS;
+
+  return server;
 }
 
 export function getDefaultGeminiModel() {

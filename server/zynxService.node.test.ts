@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { request as httpRequest } from "node:http";
 import { afterEach, test } from "node:test";
 
 import {
@@ -414,6 +415,270 @@ test("chat endpoint enforces body limits and per-client rate limits", async () =
       assert.equal(limited.status, 429);
       assert.equal((await limited.json()).error.code, "rate_limited");
       assert.ok(limited.headers.get("retry-after"));
+    },
+  );
+});
+
+test("sets API security headers, HTTP timeouts, and rejects malformed request URLs", async () => {
+  await withServer({ apiKey: "test-key" }, async (baseUrl) => {
+    const server = liveServers.at(-1);
+    assert.ok(server);
+    assert.ok(server.headersTimeout > 0 && server.headersTimeout <= 10_000);
+    assert.ok(server.requestTimeout > 0 && server.requestTimeout <= 30_000);
+    assert.ok(server.keepAliveTimeout > 0 && server.keepAliveTimeout <= 5_000);
+
+    const statusRes = await fetch(`${baseUrl}/api/zynx/status`);
+    assert.equal(statusRes.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(statusRes.headers.get("x-frame-options"), "DENY");
+    assert.equal(statusRes.headers.get("referrer-policy"), "no-referrer");
+    assert.equal(
+      statusRes.headers.get("cross-origin-resource-policy"),
+      "same-origin",
+    );
+    assert.equal(
+      statusRes.headers.get("content-security-policy"),
+      "default-src 'none'; frame-ancestors 'none'",
+    );
+    assert.equal(statusRes.headers.get("cache-control"), "no-store");
+
+    const wrongStatusMethod = await fetch(`${baseUrl}/api/zynx/status`, {
+      method: "POST",
+    });
+    assert.equal(wrongStatusMethod.status, 405);
+    assert.equal(wrongStatusMethod.headers.get("allow"), "GET");
+
+    const preflight = await fetch(`${baseUrl}/api/zynx/chat`, {
+      method: "OPTIONS",
+    });
+    assert.equal(preflight.status, 405);
+    assert.equal(preflight.headers.get("allow"), "POST");
+    assert.equal(preflight.headers.get("access-control-allow-origin"), null);
+
+    const doubleSlash = await fetch(`${baseUrl}//evil.example/api/zynx/status`);
+    assert.equal(doubleSlash.status, 400);
+    assert.equal((await doubleSlash.json()).error.code, "invalid_request");
+  });
+});
+
+test("enforces Origin and Sec-Fetch-Site rules without breaking missing-Origin API clients", async () => {
+  const fetcher: typeof fetch = async () =>
+    new Response(
+      JSON.stringify({
+        candidates: [{ content: { parts: [{ text: "Helpful reply." }] } }],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+
+  await withServer(
+    {
+      apiKey: "test-key",
+      allowDevOrigins: false,
+      allowedOrigins: ["https://allowed.example"],
+      fetcher,
+    },
+    async (baseUrl) => {
+      const noOrigin = await fetch(`${baseUrl}/api/zynx/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(validRequest),
+      });
+      assert.equal(noOrigin.status, 200);
+
+      const sameOrigin = await fetch(`${baseUrl}/api/zynx/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: baseUrl,
+          "Sec-Fetch-Site": "same-origin",
+        },
+        body: JSON.stringify(validRequest),
+      });
+      assert.equal(sameOrigin.status, 200);
+
+      const explicitlyAllowed = await fetch(`${baseUrl}/api/zynx/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "https://allowed.example",
+        },
+        body: JSON.stringify(validRequest),
+      });
+      assert.equal(explicitlyAllowed.status, 200);
+
+      for (const badHeaders of [
+        { Origin: "https://evil.example" },
+        { Origin: "null" },
+        { Origin: "http://localhost:5173" },
+        { "Sec-Fetch-Site": "cross-site" },
+        { Origin: baseUrl, "Sec-Fetch-Site": "cross-site" },
+      ]) {
+        const res = await fetch(`${baseUrl}/api/zynx/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...badHeaders },
+          body: JSON.stringify(validRequest),
+        });
+        assert.equal(res.status, 403);
+        assert.equal((await res.json()).error.code, "forbidden_origin");
+      }
+    },
+  );
+});
+
+test("ignores X-Forwarded-For unless trustProxy is enabled and evicts oldest rate-limit entries", async () => {
+  const fetcher: typeof fetch = async () =>
+    new Response(
+      JSON.stringify({
+        candidates: [{ content: { parts: [{ text: "Ok." }] } }],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+
+  // When trustProxy is false, spoofed X-Forwarded-For cannot bypass the socket IP bucket.
+  await withServer(
+    { apiKey: "test-key", rateLimit: 1, trustProxy: false, fetcher },
+    async (baseUrl) => {
+      const first = await fetch(`${baseUrl}/api/zynx/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Forwarded-For": "203.0.113.10",
+        },
+        body: JSON.stringify(validRequest),
+      });
+      assert.equal(first.status, 200);
+
+      const second = await fetch(`${baseUrl}/api/zynx/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Forwarded-For": "203.0.113.11",
+        },
+        body: JSON.stringify(validRequest),
+      });
+      assert.equal(second.status, 429);
+    },
+  );
+
+  // When trustProxy is true, uses rightmost proxy-appended IP and evicts oldest on capacity.
+  await withServer(
+    {
+      apiKey: "test-key",
+      rateLimit: 1,
+      maxRateLimitEntries: 2,
+      trustProxy: true,
+      fetcher,
+    },
+    async (baseUrl) => {
+      const a = await fetch(`${baseUrl}/api/zynx/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Forwarded-For": "198.51.100.99, 203.0.113.1",
+        },
+        body: JSON.stringify(validRequest),
+      });
+      assert.equal(a.status, 200);
+
+      // Spoofing a different leftmost IP still shares rightmost 203.0.113.1 bucket.
+      const aSpoofed = await fetch(`${baseUrl}/api/zynx/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Forwarded-For": "198.51.100.88, 203.0.113.1",
+        },
+        body: JSON.stringify(validRequest),
+      });
+      assert.equal(aSpoofed.status, 429);
+
+      const b = await fetch(`${baseUrl}/api/zynx/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Forwarded-For": "203.0.113.2",
+        },
+        body: JSON.stringify(validRequest),
+      });
+      assert.equal(b.status, 200);
+
+      // Adding a 3rd client evicts the oldest entry rather than blocking new clients.
+      const c = await fetch(`${baseUrl}/api/zynx/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Forwarded-For": "203.0.113.3",
+        },
+        body: JSON.stringify(validRequest),
+      });
+      assert.equal(c.status, 200);
+    },
+  );
+});
+
+test("rejects oversized chunked streams and stalled request bodies with 413 and 408", async () => {
+  await withServer(
+    { apiKey: "test-key", bodyTimeoutMs: 50, rateLimit: 10 },
+    async (baseUrl) => {
+      const target = new URL(`${baseUrl}/api/zynx/chat`);
+
+      const oversizedResult = await new Promise<{ status: number; body: string }>(
+        (resolve, reject) => {
+          const req = httpRequest(
+            target,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Transfer-Encoding": "chunked",
+              },
+            },
+            (res) => {
+              const chunks: Buffer[] = [];
+              res.on("data", (c: Buffer) => chunks.push(c));
+              res.on("end", () =>
+                resolve({
+                  status: res.statusCode ?? 0,
+                  body: Buffer.concat(chunks).toString("utf8"),
+                }),
+              );
+            },
+          );
+          req.on("error", reject);
+          req.write(`{"messages":[{"role":"user","content":"${"x".repeat(33_500)}"}]}`);
+          req.end();
+        },
+      );
+      assert.equal(oversizedResult.status, 413);
+      assert.equal(JSON.parse(oversizedResult.body).error.code, "request_too_large");
+
+      const stalledResult = await new Promise<{ status: number; body: string }>(
+        (resolve, reject) => {
+          const req = httpRequest(
+            target,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Transfer-Encoding": "chunked",
+              },
+            },
+            (res) => {
+              const chunks: Buffer[] = [];
+              res.on("data", (c: Buffer) => chunks.push(c));
+              res.on("end", () =>
+                resolve({
+                  status: res.statusCode ?? 0,
+                  body: Buffer.concat(chunks).toString("utf8"),
+                }),
+              );
+            },
+          );
+          req.on("error", reject);
+          req.write('{"messages":[');
+          // Intentionally do not end the request so bodyTimeoutMs fires.
+        },
+      );
+      assert.equal(stalledResult.status, 408);
+      assert.equal(JSON.parse(stalledResult.body).error.code, "request_timeout");
     },
   );
 });

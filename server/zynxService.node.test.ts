@@ -511,10 +511,10 @@ test("enforces Origin and Sec-Fetch-Site rules without breaking missing-Origin A
         { Origin: "http://localhost:5173" },
         { "Sec-Fetch-Site": "cross-site" },
         { Origin: baseUrl, "Sec-Fetch-Site": "cross-site" },
-      ]) {
+      ] as const) {
         const res = await fetch(`${baseUrl}/api/zynx/chat`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", ...badHeaders },
+          headers: { "Content-Type": "application/json", ...badHeaders } as Record<string, string>,
           body: JSON.stringify(validRequest),
         });
         assert.equal(res.status, 403);

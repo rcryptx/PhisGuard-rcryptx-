@@ -4,6 +4,7 @@ import { Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { buildUrlReport } from "./report";
 import type { UrlAnalysisResult } from "./types";
+import { cn } from "@/lib/utils";
 
 type CopyStatus = "idle" | "copied" | "error";
 
@@ -26,23 +27,19 @@ export function CopyableReport({ result }: { result: UrlAnalysisResult }) {
   }
 
   return (
-    <details className="group mt-5 rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-5 py-4 text-sm font-medium text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700 dark:text-slate-100 dark:focus-visible:outline-slate-300">
+    <details className="group card-elevated mt-5">
+      <summary className={cn(
+        'flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-5 py-4 text-sm font-medium',
+        'text-text-secondary hover:text-text-primary',
+        'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus',
+      )}>
         Copyable analysis report
-        <span
-          aria-hidden="true"
-          className="text-xs font-normal text-slate-500 transition-transform group-open:rotate-180 dark:text-slate-400"
-        >
-          ▾
-        </span>
+        <span aria-hidden="true" className="text-xs font-normal text-text-muted transition-transform group-open:rotate-180">▾</span>
       </summary>
-      <div className="border-t border-slate-200 px-5 py-4 dark:border-slate-700">
-        <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">
-          A plain-text summary of this analysis. User information and query
-          values are omitted. Review the text before sharing it.
-        </p>
+      <div className="border-t border-border-subtle px-5 py-4">
+        <p className="body-sm">A plain-text summary of this analysis. User information and query values are omitted. Review the text before sharing it.</p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Button type="button" variant="secondary" onClick={handleCopy}>
+          <Button type="button" variant="ghost" size="sm" onClick={handleCopy}>
             {status === "copied" ? (
               <Check aria-hidden="true" size={15} strokeWidth={2} />
             ) : (
@@ -50,11 +47,7 @@ export function CopyableReport({ result }: { result: UrlAnalysisResult }) {
             )}
             {status === "copied" ? "Copied" : "Copy report"}
           </Button>
-          <span
-            role="status"
-            aria-live="polite"
-            className="text-xs text-slate-600 dark:text-slate-300"
-          >
+          <span role="status" aria-live="polite" className="body-sm text-text-tertiary">
             {status === "copied"
               ? "Report copied to the clipboard."
               : status === "error"
@@ -62,7 +55,7 @@ export function CopyableReport({ result }: { result: UrlAnalysisResult }) {
                 : ""}
           </span>
         </div>
-        <pre className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-slate-200 bg-slate-50 p-4 font-mono text-xs leading-6 text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+        <pre className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border-subtle bg-surface p-4 font-mono text-xs leading-6 text-text-secondary">
           {report}
         </pre>
       </div>

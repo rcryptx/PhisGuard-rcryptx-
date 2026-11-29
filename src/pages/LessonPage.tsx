@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router-dom";
+import { ChevronRight, type LucideIcon } from "lucide-react";
 
 import { Breadcrumbs } from "@/components/learning/Breadcrumbs";
 import { LessonNavigation } from "@/components/learning/LessonNavigation";
@@ -12,6 +13,7 @@ import {
   lessons,
   lessonBySlug,
 } from "@/features/learning/curriculum";
+import { cn } from "@/lib/utils";
 
 export function LessonPage() {
   const { slug = "" } = useParams();
@@ -33,17 +35,9 @@ export function LessonPage() {
               { label: "Lesson not found" },
             ]}
           />
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-950">
-            Lesson not found
-          </h1>
-          <p className="mt-4 text-slate-600">
-            This lesson may have moved. Browse the curriculum to choose an
-            available lesson.
-          </p>
-          <Link
-            className="mt-6 inline-flex rounded-full border border-slate-300 px-4 py-2 font-medium hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-            to="/learn"
-          >
+          <h1 className="heading-2 mb-4">Lesson not found</h1>
+          <p className="body mb-6">This lesson may have moved. Browse the curriculum to choose an available lesson.</p>
+          <Link className="btn btn-secondary" to="/learn">
             Browse all lessons
           </Link>
         </section>
@@ -73,60 +67,39 @@ export function LessonPage() {
           ]}
         />
 
-        <header className="border-b border-slate-200 pb-8">
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-500">
-            {lesson.category} · Lesson {String(index + 1).padStart(2, "0")} of{" "}
-            {lessons.length}
+        <header className="header-band">
+          <p className="label">
+            {lesson.category} &middot; Lesson {String(index + 1).padStart(2, "0")} of {lessons.length}
           </p>
-          <h1 className="mt-4 max-w-3xl text-4xl font-semibold tracking-[-0.04em] text-slate-950 sm:text-5xl">
-            {lesson.title}
-          </h1>
-          <p className="mt-5 max-w-3xl text-lg leading-8 text-slate-600">
-            {lesson.introduction}
-          </p>
+          <h1 className="mt-4 heading-1">{lesson.title}</h1>
+          <p className="mt-5 max-w-3xl body-lg">{lesson.introduction}</p>
         </header>
 
         <LessonCompletionControl lessonSlug={lesson.slug} />
 
-        <section
-          aria-labelledby="objectives-heading"
-          className="my-8 rounded-2xl border border-slate-200 bg-white p-6"
-        >
-          <h2
-            id="objectives-heading"
-            className="text-lg font-semibold text-slate-900"
-          >
-            By the end of this lesson
-          </h2>
+        <section aria-labelledby="objectives-heading" className="card-elevated my-8 p-6">
+          <h2 id="objectives-heading" className="heading-4">By the end of this lesson</h2>
           <ul className="mt-4 space-y-3">
             {lesson.objectives.map((objective) => (
-              <li
-                key={objective}
-                className="flex gap-3 text-sm leading-6 text-slate-700"
-              >
-                <span
-                  aria-hidden="true"
-                  className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-500"
-                />
+              <li key={objective} className="flex gap-3 body">
+                <span aria-hidden="true" className="flex-shrink-0 mt-2.5 h-1.5 w-1.5 rounded-full bg-accent-primary" />
                 {objective}
               </li>
             ))}
           </ul>
         </section>
 
-        <div className="space-y-9">
+        <div className="space-y-10">
           {lesson.explanations.map((section) => (
             <section key={section.heading}>
-              <h2 className="text-2xl font-semibold tracking-tight text-slate-900">
-                {section.heading}
-              </h2>
-              <div className="mt-3 space-y-4 text-base leading-7 text-slate-700">
+              <h2 className="heading-3">{section.heading}</h2>
+              <div className="mt-3 space-y-5 body">
                 {section.paragraphs.map((paragraph) => (
                   <p key={paragraph}>{paragraph}</p>
                 ))}
               </div>
               {section.points && (
-                <ul className="mt-4 list-disc space-y-2 pl-5 text-base leading-7 text-slate-700">
+                <ul className="mt-5 list-disc space-y-2 pl-6 body">
                   {section.points.map((point) => (
                     <li key={point}>{point}</li>
                   ))}
@@ -136,41 +109,29 @@ export function LessonPage() {
           ))}
         </div>
 
-        <aside className="my-9 rounded-2xl border-l-4 border-slate-400 bg-slate-100 p-5">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
-            {lesson.example.label}
-          </h2>
-          <p className="mt-3 leading-7 text-slate-800">{lesson.example.text}</p>
+        <aside className="my-9 rounded-2xl border-l-4 border-accent-primary bg-accent-bg p-6">
+          <h2 className="label text-accent-text">{lesson.example.label}</h2>
+          <p className="mt-3 body">{lesson.example.text}</p>
         </aside>
 
-        <div className="grid gap-8 border-t border-slate-200 py-8 md:grid-cols-2">
+        <div className="grid gap-8 border-t border-border-subtle pt-10 md:grid-cols-2">
           <section aria-labelledby="warning-signs-heading">
-            <h2
-              id="warning-signs-heading"
-              className="text-xl font-semibold text-slate-900"
-            >
-              Warning signs to check
-            </h2>
-            <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-700">
+            <h2 id="warning-signs-heading" className="heading-4">Warning signs to check</h2>
+            <ul className="mt-4 space-y-3 body-sm">
               {lesson.warningSigns.map((sign) => (
                 <li key={sign} className="flex gap-3">
-                  <span aria-hidden="true">•</span>
+                  <span aria-hidden="true" className="flex-shrink-0 text-accent-primary">&bull;</span>
                   <span>{sign}</span>
                 </li>
               ))}
             </ul>
           </section>
           <section aria-labelledby="prevention-heading">
-            <h2
-              id="prevention-heading"
-              className="text-xl font-semibold text-slate-900"
-            >
-              Practical prevention
-            </h2>
-            <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-700">
+            <h2 id="prevention-heading" className="heading-4">Practical prevention</h2>
+            <ul className="mt-4 space-y-3 body-sm">
               {lesson.prevention.map((tip) => (
                 <li key={tip} className="flex gap-3">
-                  <span aria-hidden="true">•</span>
+                  <span aria-hidden="true" className="flex-shrink-0 text-accent-primary">&bull;</span>
                   <span>{tip}</span>
                 </li>
               ))}
@@ -178,20 +139,12 @@ export function LessonPage() {
           </section>
         </div>
 
-        <section
-          aria-labelledby="takeaways-heading"
-          className="rounded-2xl border border-slate-200 bg-white p-6"
-        >
-          <h2
-            id="takeaways-heading"
-            className="text-xl font-semibold text-slate-900"
-          >
-            Key takeaways
-          </h2>
-          <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-700">
+        <section aria-labelledby="takeaways-heading" className="card-elevated p-6">
+          <h2 id="takeaways-heading" className="heading-4">Key takeaways</h2>
+          <ul className="mt-4 space-y-3 body-sm">
             {lesson.takeaways.map((takeaway) => (
               <li key={takeaway} className="flex gap-3">
-                <span aria-hidden="true">✓</span>
+                <span aria-hidden="true" className="flex-shrink-0 text-accent-primary">✓</span>
                 <span>{takeaway}</span>
               </li>
             ))}
@@ -199,21 +152,22 @@ export function LessonPage() {
         </section>
 
         {relatedLessons.length > 0 && (
-          <section aria-labelledby="related-heading" className="py-8">
-            <h2
-              id="related-heading"
-              className="text-xl font-semibold text-slate-900"
-            >
-              Continue exploring
-            </h2>
+          <section aria-labelledby="related-heading" className="section border-t border-border-subtle pt-10">
+            <h2 id="related-heading" className="heading-3">Continue exploring</h2>
             <ul className="mt-4 flex flex-wrap gap-3">
               {relatedLessons.map((related) => (
                 <li key={related.slug}>
                   <Link
-                    className="inline-flex rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className={cn(
+                      'inline-flex items-center gap-2 rounded-full border border-border-default px-4 py-2 text-sm font-medium',
+                      'text-text-secondary hover:bg-surface-hover hover:border-border-strong hover:text-brand-primary',
+                      'transition-colors duration-200',
+                      'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus',
+                    )}
                     to={`/learn/${related.slug}`}
                   >
                     {related.title}
+                    <ChevronRight aria-hidden="true" size={14} strokeWidth={2} />
                   </Link>
                 </li>
               ))}
@@ -222,25 +176,17 @@ export function LessonPage() {
         )}
 
         {lesson.references.length > 0 && (
-          <section
-            aria-labelledby="references-heading"
-            className="border-t border-slate-200 py-6"
-          >
-            <h2
-              id="references-heading"
-              className="text-lg font-semibold text-slate-900"
-            >
-              Further reading
-            </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              External guidance from cybersecurity agencies:
-            </p>
-            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm">
+          <section aria-labelledby="references-heading" className="section border-t border-border-subtle pt-10">
+            <h2 id="references-heading" className="heading-4">Further reading</h2>
+            <p className="mt-2 body-sm">External guidance from cybersecurity agencies:</p>
+            <ul className="mt-3 list-disc space-y-2 pl-6 body-sm">
               {lesson.references.map((reference) => (
                 <li key={reference.url}>
                   <a
-                    className="text-slate-700 underline decoration-slate-400 underline-offset-4 hover:text-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:hover:text-white"
+                    className="link-underline"
                     href={reference.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
                   >
                     {reference.label}
                   </a>

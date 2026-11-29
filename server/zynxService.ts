@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 import {
   createServer,
   type IncomingMessage,
@@ -5,7 +7,13 @@ import {
   type ServerResponse,
 } from "node:http";
 import { isIP } from "node:net";
+import { join, resolve, sep } from "node:path";
+import { access, constants, createReadStream, stat } from "node:fs";
+import { promisify } from "node:util";
 import { ApiError, GoogleGenAI } from "@google/genai";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = resolve(__filename, "..");
 
 const DEFAULT_MODEL = "gemini-3.6-flash";
 const MAX_BODY_BYTES = 32 * 1024;
@@ -25,6 +33,200 @@ const RATE_WINDOW_MS = 60_000;
 const DEFAULT_RATE_LIMIT = 8;
 const MAX_RATE_LIMIT_ENTRIES = 5000;
 const RATE_LIMIT_PRUNE_INTERVAL = 64;
+
+/**----------------------------------------------------------------------------*
+ * Static file serving (dist/)
+ *----------------------------------------------------------------------------*/
+
+const ACCESS_CHECK = promisify(access);
+const STAT_CHECK = promisify(stat);
+
+const BUILD_DIR = resolve(__dirname, "..", "dist");
+const SPA_ENTRY = join(BUILD_DIR, "index.html");
+
+const MIME_TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".ico": "image/x-icon",
+  ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+const FRONTEND_ROUTES = new Set([
+  "/",
+  "/learn",
+  "/inspector",
+  "/practice",
+  "/flashcards",
+  "/assessments",
+  "/progress",
+  "/resources",
+  "/glossary",
+  "/zynx",
+]);
+
+const ASSETS_DIR = join(BUILD_DIR, "assets");
+
+const FRONTEND_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+const FRONTEND_PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=()";
+
+function frontendSecurityHeaders(): Record<string, string> {
+  return {
+    "Content-Security-Policy": FRONTEND_CSP,
+    "Permissions-Policy": FRONTEND_PERMISSIONS_POLICY,
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+    "Cross-Origin-Resource-Policy": "same-origin",
+  };
+}
+
+function isSpaEntryPoint(filePath: string): boolean {
+  return filePath === SPA_ENTRY;
+}
+
+function isHashedAsset(filePath: string): boolean {
+  return filePath.startsWith(ASSETS_DIR);
+}
+
+function cacheControlFor(filePath: string): string {
+  if (isSpaEntryPoint(filePath)) return "no-store";
+  if (isHashedAsset(filePath)) return "public, max-age=31536000, immutable";
+  return "no-store";
+}
+
+function mimeTypeFor(filePath: string): string {
+  const dot = filePath.lastIndexOf(".");
+  if (dot === -1) return "application/octet-stream";
+  const ext = filePath.slice(dot).toLowerCase();
+  return MIME_TYPES[ext] ?? "application/octet-stream";
+}
+
+function isUnderBuildDir(candidate: string): boolean {
+  const relative = candidate.slice(BUILD_DIR.length);
+  return (
+    relative === "" ||
+    relative.startsWith(sep) ||
+    (sep === "\\" && relative.startsWith("/"))
+  );
+}
+
+function sanitizeRawPath(rawPath: string): string {
+  // Reject backslash-based path tricks on all platforms.
+  if (rawPath.includes("\\")) return "";
+  // Decode percent-encoding, then reject anything that still contains
+  // traversal sequences after decoding.
+  let decoded: string;
+  try {
+    decoded = decodeURI(rawPath);
+  } catch {
+    return "";
+  }
+  if (decoded.includes("\\")) return "";
+  if (decoded.includes("..")) return "";
+  return decoded;
+}
+
+async function serveStaticFile(
+  response: ServerResponse,
+  filePath: string,
+): Promise<boolean> {
+  try {
+    await ACCESS_CHECK(filePath, constants.R_OK);
+  } catch {
+    return false;
+  }
+
+  let stats: import("node:fs").Stats;
+  try {
+    stats = await STAT_CHECK(filePath);
+  } catch {
+    return false;
+  }
+
+  if (stats.isDirectory()) {
+    // No directory listing: treat directory requests as a request for the
+    // directory's index.html if present, otherwise 404.
+    const indexPath = join(filePath, "index.html");
+    try {
+      await ACCESS_CHECK(indexPath, constants.R_OK);
+    } catch {
+      return false;
+    }
+    filePath = indexPath;
+    try {
+      stats = await STAT_CHECK(filePath);
+    } catch {
+      return false;
+    }
+  }
+
+  const headers = {
+    "Content-Type": mimeTypeFor(filePath),
+    "Cache-Control": cacheControlFor(filePath),
+    ...frontendSecurityHeaders(),
+  };
+  response.writeHead(200, headers);
+  createReadStream(filePath).pipe(response);
+  return true;
+}
+
+async function handleStaticRequest(
+  request: IncomingMessage,
+  response: ServerResponse,
+): Promise<boolean> {
+  const rawUrl = request.url ?? "/";
+  if (rawUrl.startsWith("//")) return false;
+
+  const safePath = sanitizeRawPath(rawUrl);
+  if (safePath === "") return false;
+
+  const pathname = new URL(safePath, "http://localhost").pathname;
+
+  // Never serve the SPA entry point for API routes.
+  if (pathname.startsWith("/api/")) return false;
+
+  // Attempt to serve the requested static asset directly.
+  const targetPath = resolve(BUILD_DIR, pathname.slice(1));
+  if (isUnderBuildDir(targetPath)) {
+    const served = await serveStaticFile(response, targetPath);
+    if (served) return true;
+  }
+
+  // SPA fallback: serve index.html for known frontend routes so that
+  // client-side routing works on refresh/direct access.
+  if (FRONTEND_ROUTES.has(pathname)) {
+    try {
+      await ACCESS_CHECK(SPA_ENTRY, constants.R_OK);
+    } catch {
+      return false;
+    }
+    const headers = {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      ...frontendSecurityHeaders(),
+    };
+    response.writeHead(200, headers);
+    createReadStream(SPA_ENTRY).pipe(response);
+    return true;
+  }
+
+  return false;
+}
+
 const LOCAL_DEV_ORIGINS = new Set([
   "http://localhost:5173",
   "http://127.0.0.1:5173",
@@ -737,6 +939,10 @@ export function createZynxServer(options: ZynxServerOptions = {}): Server {
       }
 
       if (path !== "/api/zynx/chat") {
+        // Non-API request: attempt to serve static assets from dist/.
+        const staticHandled = await handleStaticRequest(request, response);
+        if (staticHandled) return;
+
         writeJson(response, 404, {
           error: { code: "not_found", message: "API endpoint not found." },
         });

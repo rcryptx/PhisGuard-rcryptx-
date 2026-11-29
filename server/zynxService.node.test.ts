@@ -682,3 +682,236 @@ test("rejects oversized chunked streams and stalled request bodies with 413 and 
     },
   );
 });
+
+test("serves static assets from dist with correct MIME types", async () => {
+  await withServer({ apiKey: "" }, async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/favicon.svg`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("content-type"), "image/svg+xml");
+    const body = await res.text();
+    assert.ok(body.length > 0);
+
+    const cssRes = await fetch(`${baseUrl}/assets/index-yysLWNoi.css`);
+    assert.equal(cssRes.status, 200);
+    assert.equal(cssRes.headers.get("content-type"), "text/css; charset=utf-8");
+
+    const jsRes = await fetch(`${baseUrl}/assets/index-Y3pHOF9E.js`);
+    assert.equal(jsRes.status, 200);
+    assert.ok(
+      jsRes.headers.get("content-type")?.includes("text/javascript"),
+    );
+  });
+});
+
+test("serves SPA entry point for known frontend routes", async () => {
+  await withServer({ apiKey: "" }, async (baseUrl) => {
+    for (const route of ["/", "/learn", "/zynx", "/inspector", "/practice"]) {
+      const res = await fetch(`${baseUrl}${route}`);
+      assert.equal(res.status, 200, route);
+      assert.equal(res.headers.get("content-type"), "text/html; charset=utf-8");
+      const body = await res.text();
+      assert.ok(body.includes('<div id="root"></div>'), route);
+    }
+  });
+});
+
+test("never serves SPA entry point for /api/* requests", async () => {
+  await withServer({ apiKey: "" }, async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/zynx/status`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("content-type"), "application/json; charset=utf-8");
+    const body = await res.text();
+    assert.notEqual(body.includes("<!doctype html>"), true);
+
+    const chatRes = await fetch(`${baseUrl}/api/zynx/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: [] }),
+    });
+    assert.equal(chatRes.status, 400);
+    assert.notEqual(chatRes.headers.get("content-type"), "text/html; charset=utf-8");
+  });
+});
+
+test("returns 404 for missing static assets", async () => {
+  await withServer({ apiKey: "" }, async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/nonexistent-asset.js`);
+    assert.equal(res.status, 404);
+
+    const deepRes = await fetch(`${baseUrl}/assets/does-not-exist.css`);
+    assert.equal(deepRes.status, 404);
+  });
+});
+
+test("rejects encoded directory traversal attempts", async () => {
+  await withServer({ apiKey: "" }, async (baseUrl) => {
+    const traversalPaths = [
+      "/%2e%2e/%2e%2e/server/zynxService.ts",
+      "/%252e%252e/%25252e%25252e/server/zynxService.ts",
+      "/..%2f..%2fserver/zynxService.ts",
+    ];
+    for (const p of traversalPaths) {
+      const res = await fetch(`${baseUrl}${p}`);
+      assert.notEqual(res.status, 200, p);
+      assert.notEqual(res.headers.get("content-type"), "text/html; charset=utf-8", p);
+    }
+  });
+});
+
+test("rejects backslash-based path tricks", async () => {
+  await withServer({ apiKey: "" }, async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/..\\..\\server\\zynxService.ts`);
+    assert.notEqual(res.status, 200);
+  });
+});
+
+test("prevents directory listing", async () => {
+  await withServer({ apiKey: "" }, async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/assets/`);
+    assert.notEqual(res.status, 200);
+    assert.equal(res.status, 404);
+  });
+});
+
+test("includes security headers on static responses", async () => {
+  await withServer({ apiKey: "" }, async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/favicon.svg`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(res.headers.get("referrer-policy"), "no-referrer");
+    assert.equal(res.headers.get("x-frame-options"), "DENY");
+    assert.equal(res.headers.get("cross-origin-resource-policy"), "same-origin");
+  });
+});
+
+test("API behavior remains intact when static assets are missing", async () => {
+  await withServer({ apiKey: "test-key" }, async (baseUrl) => {
+    const statusRes = await fetch(`${baseUrl}/api/zynx/status`);
+    assert.equal(statusRes.status, 200);
+    assert.deepEqual(await statusRes.json(), { configured: true });
+  });
+});
+
+test("API routes take priority over static file serving", async () => {
+  await withServer({ apiKey: "test-key" }, async (baseUrl) => {
+    // API routes must be handled before static serving.
+    const statusRes = await fetch(`${baseUrl}/api/zynx/status`);
+    assert.equal(statusRes.status, 200);
+    assert.deepEqual(await statusRes.json(), { configured: true });
+
+    // A path that looks like both an API route and a static file must go to API.
+    const apiRes = await fetch(`${baseUrl}/api/zynx/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: [] }),
+    });
+    assert.equal(apiRes.status, 400);
+    assert.equal(apiRes.headers.get("content-type"), "application/json; charset=utf-8");
+  });
+});
+
+test("root path and SPA entry point use no-store cache policy", async () => {
+  await withServer({ apiKey: "" }, async (baseUrl) => {
+    const rootRes = await fetch(`${baseUrl}/`);
+    assert.equal(rootRes.status, 200);
+    assert.equal(rootRes.headers.get("cache-control"), "no-store");
+
+    const indexRes = await fetch(`${baseUrl}/index.html`);
+    assert.equal(indexRes.status, 200);
+    assert.equal(indexRes.headers.get("cache-control"), "no-store");
+  });
+});
+
+test("SPA fallback routes use no-store cache policy", async () => {
+  await withServer({ apiKey: "" }, async (baseUrl) => {
+    for (const route of ["/learn", "/inspector", "/practice", "/zynx"]) {
+      const res = await fetch(`${baseUrl}${route}`);
+      assert.equal(res.status, 200, route);
+      assert.equal(res.headers.get("cache-control"), "no-store", route);
+    }
+  });
+});
+
+test("hashed assets under /assets/ retain immutable caching", async () => {
+  await withServer({ apiKey: "" }, async (baseUrl) => {
+    const jsRes = await fetch(`${baseUrl}/assets/index-Y3pHOF9E.js`);
+    assert.equal(jsRes.status, 200);
+    assert.equal(jsRes.headers.get("cache-control"), "public, max-age=31536000, immutable");
+
+    const cssRes = await fetch(`${baseUrl}/assets/index-yysLWNoi.css`);
+    assert.equal(cssRes.status, 200);
+    assert.equal(cssRes.headers.get("cache-control"), "public, max-age=31536000, immutable");
+  });
+});
+
+test("non-hashed static assets at root use no-store", async () => {
+  await withServer({ apiKey: "" }, async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/favicon.svg`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("cache-control"), "no-store");
+
+    const iconsRes = await fetch(`${baseUrl}/icons.svg`);
+    assert.equal(iconsRes.status, 200);
+    assert.equal(iconsRes.headers.get("cache-control"), "no-store");
+  });
+});
+
+test("API responses use no-store cache policy", async () => {
+  await withServer({ apiKey: "test-key" }, async (baseUrl) => {
+    const statusRes = await fetch(`${baseUrl}/api/zynx/status`);
+    assert.equal(statusRes.status, 200);
+    assert.equal(statusRes.headers.get("cache-control"), "no-store");
+
+    const errorRes = await fetch(`${baseUrl}/api/unknown`);
+    assert.equal(errorRes.status, 404);
+    assert.equal(errorRes.headers.get("cache-control"), "no-store");
+  });
+});
+
+test("Node frontend responses include CSP and Permissions-Policy", async () => {
+  await withServer({ apiKey: "" }, async (baseUrl) => {
+    const rootRes = await fetch(`${baseUrl}/`);
+    assert.equal(rootRes.status, 200);
+    assert.equal(
+      rootRes.headers.get("content-security-policy"),
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    );
+    assert.equal(
+      rootRes.headers.get("permissions-policy"),
+      "camera=(), microphone=(), geolocation=()",
+    );
+
+    const assetRes = await fetch(`${baseUrl}/assets/index-Y3pHOF9E.js`);
+    assert.equal(assetRes.status, 200);
+    assert.equal(
+      assetRes.headers.get("content-security-policy"),
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    );
+    assert.equal(
+      assetRes.headers.get("permissions-policy"),
+      "camera=(), microphone=(), geolocation=()",
+    );
+
+    const spaRes = await fetch(`${baseUrl}/learn`);
+    assert.equal(spaRes.status, 200);
+    assert.equal(
+      spaRes.headers.get("content-security-policy"),
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    );
+    assert.equal(
+      spaRes.headers.get("permissions-policy"),
+      "camera=(), microphone=(), geolocation=()",
+    );
+  });
+});
+
+test("API CSP remains restrictive and distinct from frontend CSP", async () => {
+  await withServer({ apiKey: "test-key" }, async (baseUrl) => {
+    const statusRes = await fetch(`${baseUrl}/api/zynx/status`);
+    assert.equal(statusRes.status, 200);
+    assert.equal(
+      statusRes.headers.get("content-security-policy"),
+      "default-src 'none'; frame-ancestors 'none'",
+    );
+  });
+});

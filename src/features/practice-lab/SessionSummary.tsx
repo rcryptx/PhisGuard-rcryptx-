@@ -4,7 +4,6 @@ import { lessonBySlug } from "@/features/learning/curriculum";
 import { calculateSessionSummary } from "./scenarioEngine";
 import type { PracticeAttempt } from "./types";
 import { Button } from "@/components/ui/Button";
-import { cn } from "@/lib/utils";
 
 export function SessionSummary({
   attempts,

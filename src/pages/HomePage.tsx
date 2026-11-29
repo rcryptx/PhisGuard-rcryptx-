@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, FlaskConical, ShieldCheck, Sparkles, type LucideIcon } from "lucide-react";
 
-import { appName, appTagline, heroCTA } from "@/config/site";
+import { appTagline, heroCTA } from "@/config/site";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 
@@ -123,7 +123,7 @@ export function HomePage() {
           </header>
 
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {features.map((feature, index) => (
+            {features.map((feature) => (
               <article
                 key={feature.link}
                 className="group card-elevated p-6 transition-all duration-200 hover:shadow-xl hover:-translate-y-1"

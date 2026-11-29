@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { Slot } from './Slot';
 
 import { cn } from '@/lib/utils';
 
@@ -10,6 +11,7 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   size?: ButtonSize;
   children: ReactNode;
   loading?: boolean;
+  asChild?: boolean;
 };
 
 export function Button({
@@ -19,12 +21,14 @@ export function Button({
   size = 'md',
   loading = false,
   disabled,
+  asChild = false,
   ...props
 }: ButtonProps) {
   const isDisabled = disabled || loading;
+  const Comp = asChild ? Slot : 'button';
 
   return (
-    <button
+    <Comp
       className={cn(
         'inline-flex items-center justify-center gap-2 rounded-full font-medium transition-colors duration-200 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
         {
@@ -71,6 +75,6 @@ export function Button({
         </svg>
       )}
       {children}
-    </button>
+    </Comp>
   );
 }

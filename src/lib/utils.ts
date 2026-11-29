@@ -1,5 +1,15 @@
-export function cn(...classes: Array<string | false | null | undefined>) {
-  return classes.filter(Boolean).join(' ');
+export function cn(...classes: Array<string | false | null | undefined | Record<string, boolean>>) {
+  return classes
+    .flatMap((c) => {
+      if (typeof c === 'object' && c !== null) {
+        return Object.entries(c)
+          .filter(([, v]) => v)
+          .map(([k]) => k);
+      }
+      return c ? [c] : [];
+    })
+    .filter(Boolean)
+    .join(' ');
 }
 
 export function formatDateLabel(date: Date | string) {

@@ -809,3 +809,109 @@ test("API routes take priority over static file serving", async () => {
     assert.equal(apiRes.headers.get("content-type"), "application/json; charset=utf-8");
   });
 });
+
+test("root path and SPA entry point use no-store cache policy", async () => {
+  await withServer({ apiKey: "" }, async (baseUrl) => {
+    const rootRes = await fetch(`${baseUrl}/`);
+    assert.equal(rootRes.status, 200);
+    assert.equal(rootRes.headers.get("cache-control"), "no-store");
+
+    const indexRes = await fetch(`${baseUrl}/index.html`);
+    assert.equal(indexRes.status, 200);
+    assert.equal(indexRes.headers.get("cache-control"), "no-store");
+  });
+});
+
+test("SPA fallback routes use no-store cache policy", async () => {
+  await withServer({ apiKey: "" }, async (baseUrl) => {
+    for (const route of ["/learn", "/inspector", "/practice", "/zynx"]) {
+      const res = await fetch(`${baseUrl}${route}`);
+      assert.equal(res.status, 200, route);
+      assert.equal(res.headers.get("cache-control"), "no-store", route);
+    }
+  });
+});
+
+test("hashed assets under /assets/ retain immutable caching", async () => {
+  await withServer({ apiKey: "" }, async (baseUrl) => {
+    const jsRes = await fetch(`${baseUrl}/assets/index-Y3pHOF9E.js`);
+    assert.equal(jsRes.status, 200);
+    assert.equal(jsRes.headers.get("cache-control"), "public, max-age=31536000, immutable");
+
+    const cssRes = await fetch(`${baseUrl}/assets/index-yysLWNoi.css`);
+    assert.equal(cssRes.status, 200);
+    assert.equal(cssRes.headers.get("cache-control"), "public, max-age=31536000, immutable");
+  });
+});
+
+test("non-hashed static assets at root use no-store", async () => {
+  await withServer({ apiKey: "" }, async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/favicon.svg`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("cache-control"), "no-store");
+
+    const iconsRes = await fetch(`${baseUrl}/icons.svg`);
+    assert.equal(iconsRes.status, 200);
+    assert.equal(iconsRes.headers.get("cache-control"), "no-store");
+  });
+});
+
+test("API responses use no-store cache policy", async () => {
+  await withServer({ apiKey: "test-key" }, async (baseUrl) => {
+    const statusRes = await fetch(`${baseUrl}/api/zynx/status`);
+    assert.equal(statusRes.status, 200);
+    assert.equal(statusRes.headers.get("cache-control"), "no-store");
+
+    const errorRes = await fetch(`${baseUrl}/api/unknown`);
+    assert.equal(errorRes.status, 404);
+    assert.equal(errorRes.headers.get("cache-control"), "no-store");
+  });
+});
+
+test("Node frontend responses include CSP and Permissions-Policy", async () => {
+  await withServer({ apiKey: "" }, async (baseUrl) => {
+    const rootRes = await fetch(`${baseUrl}/`);
+    assert.equal(rootRes.status, 200);
+    assert.equal(
+      rootRes.headers.get("content-security-policy"),
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    );
+    assert.equal(
+      rootRes.headers.get("permissions-policy"),
+      "camera=(), microphone=(), geolocation=()",
+    );
+
+    const assetRes = await fetch(`${baseUrl}/assets/index-Y3pHOF9E.js`);
+    assert.equal(assetRes.status, 200);
+    assert.equal(
+      assetRes.headers.get("content-security-policy"),
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    );
+    assert.equal(
+      assetRes.headers.get("permissions-policy"),
+      "camera=(), microphone=(), geolocation=()",
+    );
+
+    const spaRes = await fetch(`${baseUrl}/learn`);
+    assert.equal(spaRes.status, 200);
+    assert.equal(
+      spaRes.headers.get("content-security-policy"),
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    );
+    assert.equal(
+      spaRes.headers.get("permissions-policy"),
+      "camera=(), microphone=(), geolocation=()",
+    );
+  });
+});
+
+test("API CSP remains restrictive and distinct from frontend CSP", async () => {
+  await withServer({ apiKey: "test-key" }, async (baseUrl) => {
+    const statusRes = await fetch(`${baseUrl}/api/zynx/status`);
+    assert.equal(statusRes.status, 200);
+    assert.equal(
+      statusRes.headers.get("content-security-policy"),
+      "default-src 'none'; frame-ancestors 'none'",
+    );
+  });
+});

@@ -77,6 +77,37 @@ const FRONTEND_ROUTES = new Set([
   "/zynx",
 ]);
 
+const ASSETS_DIR = join(BUILD_DIR, "assets");
+
+const FRONTEND_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+const FRONTEND_PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=()";
+
+function frontendSecurityHeaders(): Record<string, string> {
+  return {
+    "Content-Security-Policy": FRONTEND_CSP,
+    "Permissions-Policy": FRONTEND_PERMISSIONS_POLICY,
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+    "Cross-Origin-Resource-Policy": "same-origin",
+  };
+}
+
+function isSpaEntryPoint(filePath: string): boolean {
+  return filePath === SPA_ENTRY;
+}
+
+function isHashedAsset(filePath: string): boolean {
+  return filePath.startsWith(ASSETS_DIR);
+}
+
+function cacheControlFor(filePath: string): string {
+  if (isSpaEntryPoint(filePath)) return "no-store";
+  if (isHashedAsset(filePath)) return "public, max-age=31536000, immutable";
+  return "no-store";
+}
+
 function mimeTypeFor(filePath: string): string {
   const dot = filePath.lastIndexOf(".");
   if (dot === -1) return "application/octet-stream";
@@ -143,14 +174,12 @@ async function serveStaticFile(
     }
   }
 
-  response.writeHead(200, {
+  const headers = {
     "Content-Type": mimeTypeFor(filePath),
-    "Cache-Control": "public, max-age=31536000, immutable",
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
-    "X-Frame-Options": "DENY",
-    "Cross-Origin-Resource-Policy": "same-origin",
-  });
+    "Cache-Control": cacheControlFor(filePath),
+    ...frontendSecurityHeaders(),
+  };
+  response.writeHead(200, headers);
   createReadStream(filePath).pipe(response);
   return true;
 }
@@ -185,14 +214,12 @@ async function handleStaticRequest(
     } catch {
       return false;
     }
-    response.writeHead(200, {
+    const headers = {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-      "Referrer-Policy": "no-referrer",
-      "X-Frame-Options": "DENY",
-      "Cross-Origin-Resource-Policy": "same-origin",
-    });
+      ...frontendSecurityHeaders(),
+    };
+    response.writeHead(200, headers);
     createReadStream(SPA_ENTRY).pipe(response);
     return true;
   }

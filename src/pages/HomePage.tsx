@@ -1,220 +1,177 @@
 import { Link } from "react-router-dom";
+import { ArrowRight, BookOpen, FlaskConical, ShieldCheck, Sparkles, type LucideIcon } from "lucide-react";
 
-import { PageMetadata } from "@/components/seo/PageMetadata";
-import { appName, appTagline, navItems } from "@/config/site";
-import { lessons } from "@/features/learning/curriculum";
+import { appName, appTagline, heroCTA } from "@/config/site";
+import { Button } from "@/components/ui/Button";
+import { cn } from "@/lib/utils";
 
-const primaryLinkClasses =
-  "inline-flex items-center justify-center rounded-full border border-slate-800 bg-slate-800 px-5 py-3 text-sm font-medium text-white transition duration-200 ease-out hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700 dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:focus-visible:outline-slate-300";
-const secondaryLinkClasses =
-  "inline-flex items-center justify-center rounded-full border border-slate-300 bg-white px-5 py-3 text-sm font-medium text-slate-900 transition duration-200 ease-out hover:border-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-500 dark:hover:bg-slate-800 dark:focus-visible:outline-slate-300";
+type Feature = {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  link: string;
+  linkLabel: string;
+};
 
-const developingTools = navItems.filter(({ to }) =>
-  [
-    "/inspector",
-    "/practice",
-    "/flashcards",
-    "/assessments",
-    "/progress",
-    "/glossary",
-    "/resources",
-    "/zynx",
-  ].includes(to),
-);
+const features: Feature[] = [
+  {
+    icon: BookOpen,
+    title: "Structured curriculum",
+    description:
+      "Progress through bite-sized lessons covering phishing anatomy, social engineering tactics, URL inspection, safe habits, and reporting.",
+    link: "/learn",
+    linkLabel: "Start learning",
+  },
+  {
+    icon: FlaskConical,
+    title: "Hands-on practice lab",
+    description:
+      "Apply what you've learned in realistic simulations. Inspect emails, analyse URLs, and build muscle memory in a safe environment.",
+    link: "/practice",
+    linkLabel: "Open practice lab",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Assessments & progress",
+    description:
+      "Check your understanding with topic-focused and full assessments. Track completion, review explanations, and identify gaps.",
+    link: "/assessments",
+    linkLabel: "Take an assessment",
+  },
+];
 
 export function HomePage() {
   return (
-    <>
-      <PageMetadata
-        title="Think before you click"
-        description="PhisGuard helps you build practical phishing-awareness skills through clear lessons on messages, links, account security, and safe online habits."
-        path="/"
-      />
-      <div className="mx-auto max-w-6xl">
-        <section className="grid gap-8 border-b border-slate-200 pb-12 pt-4 lg:grid-cols-[1.4fr_0.6fr] lg:items-end lg:pb-16">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-              Phishing awareness, made practical
-            </p>
-            <h1 className="mt-5 max-w-4xl text-5xl font-semibold tracking-[-0.06em] text-slate-950 dark:text-white sm:text-6xl lg:text-7xl">
-              {appName}
-              <span className="block text-3xl font-normal tracking-tight text-slate-600 dark:text-slate-300 sm:text-4xl">
-                {appTagline}
-              </span>
-            </h1>
-            <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-600 dark:text-slate-300">
-              Digital messages move quickly. PhisGuard helps you build the habit
-              of pausing, checking the context, and verifying before you
-              respond.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link to="/learn" className={primaryLinkClasses}>
-                Explore the learning centre{" "}
-                <span aria-hidden="true" className="ml-2">
-                  →
-                </span>
-              </Link>
-              <Link
-                to="/learn/introduction-to-phishing"
-                className={secondaryLinkClasses}
-              >
-                Start with phishing basics
-              </Link>
-            </div>
-          </div>
-          <aside className="border-l border-slate-300 pl-5 text-sm leading-6 text-slate-600 dark:border-slate-700 dark:text-slate-300">
-            <p className="font-medium text-slate-800 dark:text-slate-200">
-              A useful first response
-            </p>
-            <p className="mt-2">
-              Pause. Check what is being asked. Verify through a channel you
-              already trust.
-            </p>
-          </aside>
-        </section>
+    <div className="flex flex-col items-center">
+      {/* Hero Section */}
+      <section
+        aria-labelledby="hero-heading"
+        className="w-full text-center py-16 sm:py-24 lg:py-32"
+      >
+        <div className="mx-auto max-w-4xl px-4">
+          <span className="inline-flex items-center gap-2 rounded-full border border-border-default bg-brand-bg px-4 py-1.5 text-sm font-medium text-brand-text mb-6">
+            <Sparkles aria-hidden="true" size={14} strokeWidth={2} />
+            {appTagline}
+          </span>
 
-        <section
-          aria-labelledby="problem-heading"
-          className="grid gap-6 border-b border-slate-200 py-10 md:grid-cols-[0.7fr_1.3fr] md:py-14"
-        >
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">
-            Why awareness matters
-          </p>
-          <div>
-            <h2
-              id="problem-heading"
-              className="max-w-2xl text-2xl font-semibold leading-tight tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl"
-            >
-              Phishing is not always obvious—and no single clue tells the whole
-              story.
-            </h2>
-            <p className="mt-4 max-w-3xl leading-7 text-slate-600 dark:text-slate-300">
-              A deceptive request can arrive by email, text, phone, or a
-              website. It may imitate someone familiar or create pressure to
-              act. PhisGuard focuses on practical checks: consider the request,
-              inspect the destination, and confirm through a separate trusted
-              route.
-            </p>
-          </div>
-        </section>
-
-        <section
-          aria-labelledby="journey-heading"
-          className="border-b border-slate-200 py-10 md:py-14"
-        >
-          <div className="grid gap-6 md:grid-cols-[0.7fr_1.3fr]">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">
-                Your learning journey
-              </p>
-              <h2
-                id="journey-heading"
-                className="mt-3 text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100"
-              >
-                Build confidence one habit at a time.
-              </h2>
-            </div>
-            <ol className="grid gap-5 sm:grid-cols-3">
-              {[
-                [
-                  "01",
-                  "Recognize",
-                  "Learn how phishing appears across messages, calls, and websites.",
-                ],
-                [
-                  "02",
-                  "Protect",
-                  "Practice safer account and browsing habits that fit everyday life.",
-                ],
-                [
-                  "03",
-                  "Respond",
-                  "Know how to verify and report when something feels unusual.",
-                ],
-              ].map(([number, title, description]) => (
-                <li key={number} className="border-t border-slate-300 pt-4">
-                  <span className="text-xs font-medium tracking-[0.16em] text-slate-500 dark:text-slate-400">
-                    {number}
-                  </span>
-                  <h3 className="mt-2 font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                    {description}
-                  </p>
-                </li>
-              ))}
-            </ol>
-          </div>
-          <Link
-            to="/learn"
-            className="mt-7 inline-flex rounded-sm font-medium text-slate-800 underline decoration-slate-400 underline-offset-4 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          <h1
+            id="hero-heading"
+            className="heading-1 text-text-primary mb-6"
           >
-            Browse the {lessons.length}-lesson curriculum{" "}
-            <span aria-hidden="true" className="ml-2">
-              →
-            </span>
-          </Link>
-        </section>
+            Learn to spot phishing.{' '}
+            <span className="text-brand-primary">Protect what matters.</span>
+          </h1>
 
-        <section aria-labelledby="tools-heading" className="py-10 md:py-14">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">
-                Explore PhisGuard
-              </p>
-              <h2
-                id="tools-heading"
-                className="mt-3 text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100"
-              >
-                Learn, inspect, practice, and track your lessons.
-              </h2>
-            </div>
-            <p className="max-w-md text-sm leading-6 text-slate-600 dark:text-slate-300">
-              The learning centre, URL Inspector, Practice Lab, Glossary,
-              Resources, Assessments, and local lesson progress are available
-              now. ZYNX requires server-side Gemini configuration; other areas
-              are still being developed.
-            </p>
-          </div>
-          <div className="mt-6 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
-            {developingTools.map((tool) => (
-              <Link
-                key={tool.to}
-                to={tool.to}
-                className="group flex items-center justify-between border-t border-slate-200 py-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-              >
-                <span>
-                  <span className="block font-medium text-slate-800 group-hover:text-slate-950 dark:text-slate-200 dark:group-hover:text-white">
-                    {tool.label}
-                  </span>
-                  <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-                    {tool.to === "/inspector"
-                      ? "Available now · local URL analysis"
-                      : tool.to === "/practice"
-                        ? "Available now · simulated scenarios"
-                        : tool.to === "/progress"
-                          ? "Available now · saved in this browser"
-                          : tool.to === "/resources"
-                            ? "Available now · curated guidance"
-                            : tool.to === "/glossary"
-                              ? "Available now · searchable A–Z"
-                              : tool.to === "/zynx"
-                              ? "Gemini server setup required"
-                              : tool.to === "/assessments"
-                                ? "Available now · curriculum-aligned"
-                                : "Foundation in progress"}
-                  </span>
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="text-slate-500 transition-transform group-hover:translate-x-1 dark:text-slate-400"
-                >
-                  →
-                </span>
+          <p className="body-lg text-text-secondary mb-10 max-w-2xl mx-auto">
+            Build practical cyber awareness skills through interactive lessons,
+            hands-on simulations, and progress tracking — all free, private, and
+            browser-based.
+          </p>
+
+          <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
+            <Button size="lg" asChild>
+              <Link to="/learn" className="flex items-center gap-2">
+                {heroCTA.label}
+                <ArrowRight aria-hidden="true" size={18} strokeWidth={2} />
               </Link>
+            </Button>
+            <Button variant="secondary" size="lg" asChild>
+              <Link to="/practice" className="flex items-center gap-2">
+                Try the practice lab
+              </Link>
+            </Button>
+          </div>
+
+          <p className="mt-8 text-sm text-text-tertiary">
+            No account required · Runs entirely in your browser · Open source
+          </p>
+        </div>
+      </section>
+
+      {/* Trust indicators */}
+      <div className="w-full border-y border-border-subtle py-8">
+        <div className="mx-auto max-w-7xl px-4">
+          <div className="flex flex-wrap items-center justify-center gap-8 text-sm font-medium text-text-tertiary">
+            <span className="flex items-center gap-2">
+              <ShieldCheck aria-hidden="true" size={16} strokeWidth={1.75} />
+              Privacy-first
+            </span>
+            <span className="flex items-center gap-2">
+              <Sparkles aria-hidden="true" size={16} strokeWidth={1.75} />
+              No tracking
+            </span>
+            <span className="flex items-center gap-2">
+              <BookOpen aria-hidden="true" size={16} strokeWidth={1.75} />
+              Open curriculum
+            </span>
+            <span className="flex items-center gap-2">
+              <FlaskConical aria-hidden="true" size={16} strokeWidth={1.75} />
+              Interactive practice
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Features Section */}
+      <section aria-labelledby="features-heading" className="w-full py-16 sm:py-24">
+        <div className="mx-auto max-w-7xl px-4">
+          <header className="text-center mb-16">
+            <span className="label">What you'll find</span>
+            <h2 id="features-heading" className="mt-3 heading-2">
+              Three ways to build your skills
+            </h2>
+          </header>
+
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {features.map((feature, index) => (
+              <article
+                key={feature.link}
+                className="group card-elevated p-6 transition-all duration-200 hover:shadow-xl hover:-translate-y-1"
+              >
+                <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-brand-bg text-brand-primary mb-5 group-hover:bg-brand-primary group-hover:text-white transition-colors">
+                  <feature.icon aria-hidden="true" size={24} strokeWidth={1.75} />
+                </div>
+                <h3 className="heading-4 mb-3">{feature.title}</h3>
+                <p className="body text-text-secondary mb-5">{feature.description}</p>
+                <Link
+                  className={cn(
+                    'inline-flex items-center gap-1 text-sm font-medium transition-colors',
+                    'text-brand-primary hover:text-brand-primary-hover',
+                    'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus',
+                  )}
+                  to={feature.link}
+                >
+                  {feature.linkLabel}
+                  <ArrowRight aria-hidden="true" size={14} strokeWidth={2} />
+                </Link>
+              </article>
             ))}
           </div>
-        </section>
-      </div>
-    </>
+        </div>
+      </section>
+
+      {/* CTA Section */}
+      <section aria-labelledby="cta-heading" className="w-full py-16 sm:py-24">
+        <div className="mx-auto max-w-3xl px-4 text-center">
+          <h2 id="cta-heading" className="heading-2 mb-4">
+            Ready to level up your cyber awareness?
+          </h2>
+          <p className="body-lg text-text-secondary mb-8">
+            Start with Lesson 1 or jump straight into a practice simulation.
+          </p>
+          <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
+            <Button size="lg" asChild>
+              <Link to="/learn" className="flex items-center gap-2">
+                Start Lesson 1
+                <ArrowRight aria-hidden="true" size={18} strokeWidth={2} />
+              </Link>
+            </Button>
+            <Button variant="outline-accent" size="lg" asChild>
+              <Link to="/practice">Try a simulation</Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }

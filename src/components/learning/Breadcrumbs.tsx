@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 
+import { cn } from "@/lib/utils";
+
 type BreadcrumbItem = {
   label: string;
   to?: string;
@@ -11,7 +13,7 @@ type BreadcrumbsProps = {
 
 export function Breadcrumbs({ items }: BreadcrumbsProps) {
   return (
-    <nav aria-label="Breadcrumb" className="mb-6 text-sm text-slate-500">
+    <nav aria-label="Breadcrumb" className="mb-6 text-sm text-text-tertiary">
       <ol className="flex flex-wrap items-center gap-2">
         {items.map((item, index) => (
           <li
@@ -21,13 +23,17 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
             {index > 0 && <span aria-hidden="true">/</span>}
             {item.to ? (
               <Link
-                className="rounded-sm underline-offset-4 hover:text-slate-900 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:hover:text-slate-200"
+                className={cn(
+                  'rounded-sm underline-offset-4 transition-colors',
+                  'text-text-tertiary hover:text-text-primary hover:underline',
+                  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus',
+                )}
                 to={item.to}
               >
                 {item.label}
               </Link>
             ) : (
-              <span aria-current="page" className="font-medium text-slate-700">
+              <span aria-current="page" className="font-medium text-text-primary">
                 {item.label}
               </span>
             )}

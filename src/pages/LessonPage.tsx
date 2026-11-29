@@ -1,5 +1,5 @@
 import { Link, useParams } from "react-router-dom";
-import { ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
 import { Breadcrumbs } from "@/components/learning/Breadcrumbs";
 import { LessonNavigation } from "@/components/learning/LessonNavigation";

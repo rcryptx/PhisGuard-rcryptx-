@@ -2,8 +2,6 @@ import { useMemo, useState } from "react";
 import { Bookmark, Clock, Search } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { cn } from "@/lib/utils";
-
 import {
   countGlossaryTermsByCategory,
   getRecentGlossaryTerms,
@@ -22,13 +20,28 @@ import {
 } from "./types";
 import { useGlossary } from "./useGlossary";
 
+const fieldClassName =
+  "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-brand-primary dark:focus:ring-brand-primary/20";
+
 const chipClass = (active: boolean) =>
-  cn(
-    "min-h-9 rounded-full border px-3.5 py-1.5 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700 dark:focus-visible:outline-slate-300",
+  `min-h-9 rounded-full border px-3.5 py-1.5 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary dark:focus-visible:outline-brand-primary/50 ${
     active
-      ? "border-slate-800 bg-slate-800 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900"
-      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800",
-  );
+      ? "border-brand-primary bg-brand-primary text-white dark:border-brand-primary-hover dark:bg-brand-primary-hover"
+      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+  }`;
+
+const selectClassName =
+  "min-h-10 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-brand-primary dark:focus:ring-brand-primary/20";
+
+const linkClassName =
+  "inline-block rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800";
+
+const bookmarkButtonClass = (bookmarked: boolean) =>
+  `inline-flex min-h-9 shrink-0 items-center gap-2 self-start rounded-full border px-3.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary dark:focus-visible:outline-brand-primary/50 ${
+    bookmarked
+      ? "border-brand-primary bg-brand-primary text-white dark:border-brand-primary-hover dark:bg-brand-primary-hover"
+      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+  }`;
 
 export function GlossaryDirectory({
   catalog = glossaryTerms,
@@ -129,7 +142,7 @@ export function GlossaryDirectory({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search a term, definition, or keyword"
-              className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-10 pr-4 text-sm text-slate-900 focus:border-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-slate-400"
+              className={`${fieldClassName} pl-10`}
             />
           </div>
         </div>
@@ -210,7 +223,7 @@ export function GlossaryDirectory({
               onChange={(event) =>
                 setSortKey(event.target.value as GlossarySortKey)
               }
-              className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className={selectClassName}
             >
               {glossarySortOptions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -239,7 +252,7 @@ export function GlossaryDirectory({
             <button
               type="button"
               onClick={resetFilters}
-              className="min-h-9 rounded-full border border-transparent px-3 text-sm font-medium text-slate-600 underline underline-offset-4 hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700 dark:text-slate-300 dark:hover:text-white"
+              className="min-h-9 rounded-full border border-transparent px-3 text-sm font-medium text-slate-600 underline underline-offset-4 hover:text-brand-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary dark:text-slate-300 dark:hover:text-white"
             >
               Clear filters
             </button>
@@ -260,7 +273,7 @@ export function GlossaryDirectory({
             <button
               type="button"
               onClick={clearRecentTerms}
-              className="rounded-sm text-xs font-medium text-slate-500 underline underline-offset-4 hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-slate-400 dark:hover:text-white"
+              className="rounded-sm text-xs font-medium text-slate-500 underline underline-offset-4 hover:text-brand-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary dark:text-slate-400 dark:hover:text-white"
             >
               Clear
             </button>
@@ -270,7 +283,7 @@ export function GlossaryDirectory({
               <li key={term.id}>
                 <Link
                   to={`/glossary/${term.id}`}
-                  className="inline-block rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+                  className={linkClassName}
                 >
                   {term.term}
                 </Link>
@@ -282,7 +295,7 @@ export function GlossaryDirectory({
 
       {visibleTerms.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 p-7 dark:border-slate-700">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+          <h2 className="text-lg font-semibold text-slate-950 dark:text-white">
             {terms.length === 0
               ? "No glossary terms are available"
               : "No matching terms"}
@@ -328,7 +341,7 @@ function GlossaryRow({
         <h2 className="mt-2 text-lg font-semibold text-slate-950 dark:text-white">
           <Link
             to={`/glossary/${term.id}`}
-            className="underline decoration-slate-300 underline-offset-4 hover:decoration-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:decoration-slate-600 dark:hover:decoration-slate-300"
+            className="underline decoration-slate-300 underline-offset-4 hover:decoration-brand-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:decoration-slate-600 dark:hover:decoration-brand-primary"
           >
             {term.term}
           </Link>
@@ -346,12 +359,7 @@ function GlossaryRow({
             ? `Remove bookmark for ${term.term}`
             : `Bookmark ${term.term}`
         }
-        className={cn(
-          "inline-flex min-h-9 shrink-0 items-center gap-2 self-start rounded-full border px-3.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700 dark:focus-visible:outline-slate-300",
-          bookmarked
-            ? "border-slate-800 bg-slate-800 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900"
-            : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800",
-        )}
+        className={bookmarkButtonClass(bookmarked)}
       >
         <Bookmark
           aria-hidden="true"

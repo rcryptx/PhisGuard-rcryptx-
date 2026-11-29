@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { CheckCircle2, type LucideIcon } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 
 import type { Lesson } from "@/features/learning/curriculum";
 import { cn } from "@/lib/utils";
@@ -8,14 +8,12 @@ type LessonCardProps = {
   lesson: Lesson;
   number: number;
   completed?: boolean;
-  icon?: LucideIcon;
 };
 
 export function LessonCard({
   lesson,
   number,
   completed = false,
-  icon,
 }: LessonCardProps) {
   return (
     <Link
@@ -40,7 +38,7 @@ export function LessonCard({
           {lesson.title}
         </h3>
         <p className="mt-3 body-sm text-text-tertiary">
-          {lesson.description}
+          {lesson.introduction}
         </p>
       </div>
       <div className="mt-6 flex items-center justify-between">

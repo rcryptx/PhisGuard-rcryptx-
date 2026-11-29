@@ -3,7 +3,6 @@ import { lessons } from "@/features/learning/curriculum";
 import { assessmentQuestions } from "./questions";
 import type { AssessmentMode } from "./types";
 import { Button } from "@/components/ui/Button";
-import { cn } from "@/lib/utils";
 
 export function AssessmentHome({ onStart }: { onStart: (mode: AssessmentMode) => void }) {
   const difficultyCounts = assessmentQuestions.reduce<Record<string, number>>(

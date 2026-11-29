@@ -1,6 +1,11 @@
 export const appName = 'PhisGuard';
 export const appTagline = 'Think Before You Click.';
 
+export const heroCTA = {
+  label: 'Start learning',
+  to: '/learn',
+} as const;
+
 export const navItems = [
   { to: '/', label: 'Home' },
   { to: '/learn', label: 'Learn' },

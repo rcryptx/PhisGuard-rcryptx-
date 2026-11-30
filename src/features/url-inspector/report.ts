@@ -25,6 +25,7 @@ export function buildUrlReport(result: UrlAnalysisResult): string {
       : "Address: not shown (input could not be parsed)",
   );
   lines.push(`Structural risk label: ${riskLabels[result.risk]}`);
+  lines.push(`Risk score: ${result.riskScore}/100`);
 
   if (result.anatomy) {
     const anatomy = result.anatomy;

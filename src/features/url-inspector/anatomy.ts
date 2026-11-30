@@ -33,5 +33,6 @@ export function buildUrlAnatomy(parsed: ParsedUrlInput): UrlAnatomy {
     hasFragment: url.hash.length > 0,
     percentEncodedOctets: (pathAndQuery.match(/%[0-9a-f]{2}/gi) ?? []).length,
     characterLength: raw.length,
+    riskScore: 0,
   };
 }

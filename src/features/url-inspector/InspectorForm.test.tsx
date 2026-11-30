@@ -79,7 +79,7 @@ describe("InspectorForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Analyze URL" }));
 
     expect(
-      screen.getByText("No obvious structural indicators detected"),
+      screen.getByText("No Obvious Threat Detected"),
     ).toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(openSpy).not.toHaveBeenCalled();

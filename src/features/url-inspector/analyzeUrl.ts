@@ -1,5 +1,5 @@
 import { buildUrlAnatomy } from "./anatomy";
-import { classifyRisk } from "./classifyRisk";
+import { calculateRiskScoreAndCategory } from "./classifyRisk";
 import { parseUrlInput, sanitizeUrlForDisplay } from "./parseUrl";
 import { detectUrlFindings } from "./rules";
 import type { UrlAnalysisResult } from "./types";
@@ -16,6 +16,7 @@ export function analyzeUrl(input: string): UrlAnalysisResult {
       hostname: "",
       protocol: parsedResult.protocol ? `${parsedResult.protocol}:` : "",
       risk: "invalid-url",
+      riskScore: 0,
       findings: [],
       anatomy: null,
       error: parsedResult.error,
@@ -24,11 +25,14 @@ export function analyzeUrl(input: string): UrlAnalysisResult {
 
   const { parsed } = parsedResult;
   const findings = detectUrlFindings(parsed);
+  const { score, category } = calculateRiskScoreAndCategory(findings);
+
   return {
     normalizedUrl: sanitizeUrlForDisplay(parsed.url),
     hostname: parsed.url.hostname,
     protocol: parsed.url.protocol,
-    risk: classifyRisk(findings),
+    risk: category,
+    riskScore: score,
     findings,
     anatomy: buildUrlAnatomy(parsed),
   };

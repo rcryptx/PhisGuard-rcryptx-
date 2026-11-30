@@ -2,10 +2,11 @@ export type FindingSeverity = "high" | "medium" | "low";
 
 export type RiskCategory =
   | "invalid-url"
-  | "high-concern"
+  | "high-risk"
   | "suspicious"
-  | "low-concern"
-  | "no-obvious-indicators";
+  | "low-risk"
+  | "no-obvious-threat-detected"
+  | "unknown-insufficient-evidence";
 
 export interface UrlFinding {
   ruleId: string;
@@ -55,6 +56,8 @@ export interface UrlAnatomy {
   percentEncodedOctets: number;
   /** Length of the submitted text in characters. */
   characterLength: number;
+  /** Risk score (0-100) based on structural analysis. */
+  riskScore: number;
 }
 
 export interface UrlAnalysisResult {
@@ -62,6 +65,7 @@ export interface UrlAnalysisResult {
   hostname: string;
   protocol: string;
   risk: RiskCategory;
+  riskScore: number;
   findings: UrlFinding[];
   /** Structural breakdown, or null when the input could not be parsed. */
   anatomy: UrlAnatomy | null;

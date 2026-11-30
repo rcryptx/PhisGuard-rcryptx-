@@ -20,6 +20,15 @@ const severityAccentStyles: Record<FindingSeverity, string> = {
   low: "border-l-4 border-border-strong",
 };
 
+const riskCategoryStyles: Record<string, string> = {
+  "high-risk": "text-error-600 dark:text-error-400",
+  suspicious: "text-warning-600 dark:text-warning-400",
+  "low-risk": "text-blue-600 dark:text-blue-400",
+  "no-obvious-threat-detected": "text-green-600 dark:text-green-400",
+  "invalid-url": "text-text-secondary",
+  "unknown-insufficient-evidence": "text-text-secondary",
+};
+
 function FindingsList({
   findings,
 }: {
@@ -126,7 +135,14 @@ export function InspectorForm() {
           <div className="flex flex-col justify-between gap-4 border-b border-border-subtle pb-5 sm:flex-row sm:items-start">
             <div>
               <p className="label">Local structural analysis</p>
-              <h2 id="analysis-heading" className="mt-2 heading-3">{riskLabels[result.risk]}</h2>
+              <div className="mt-2 flex items-center gap-3 flex-wrap">
+                <h2 id="analysis-heading" className={`heading-3 ${riskCategoryStyles[result.risk]}`}>
+                  {riskLabels[result.risk]}
+                </h2>
+                <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${riskCategoryStyles[result.risk]} bg-opacity-10`}>
+                  Score: {result.riskScore}/100
+                </span>
+              </div>
               <p className="mt-2 body-sm">{riskDescriptions[result.risk]}</p>
             </div>
             {result.findings.length > 0 && (

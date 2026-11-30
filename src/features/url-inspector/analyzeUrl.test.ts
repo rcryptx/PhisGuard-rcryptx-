@@ -4,7 +4,8 @@ describe("analyzeUrl", () => {
   it("finds no obvious structural indicators in a typical HTTPS URL", () => {
     const result = analyzeUrl("https://www.example.com/about");
 
-    expect(result.risk).toBe("no-obvious-indicators");
+    expect(result.risk).toBe("no-obvious-threat-detected");
+    expect(result.riskScore).toBe(0);
     expect(result.findings).toEqual([]);
     expect(result.hostname).toBe("www.example.com");
     expect(urlSafetyDisclaimer).toContain(
@@ -20,7 +21,7 @@ describe("analyzeUrl", () => {
       "unencrypted-http",
     );
     expect(analyzeUrl("https://example.com").risk).toBe(
-      "no-obvious-indicators",
+      "no-obvious-threat-detected",
     );
   });
 
@@ -143,7 +144,7 @@ describe("analyzeUrl", () => {
     }
 
     const unsupported = analyzeUrl("javascript:alert(1)");
-    expect(unsupported.risk).toBe("high-concern");
+    expect(unsupported.risk).toBe("high-risk");
     expect(unsupported.findings).toEqual([
       expect.objectContaining({
         ruleId: "unsupported-scheme",
@@ -226,12 +227,12 @@ describe("analyzeUrl", () => {
 
   it("derives risk categories only from findings", () => {
     expect(analyzeUrl("https://example.com").risk).toBe(
-      "no-obvious-indicators",
+      "no-obvious-threat-detected",
     );
-    expect(analyzeUrl("https://example.com:8443").risk).toBe("low-concern");
+    expect(analyzeUrl("https://example.com:8443").risk).toBe("low-risk");
     expect(analyzeUrl("http://example.com").risk).toBe("suspicious");
     expect(analyzeUrl("https://user:pass@example.com").risk).toBe(
-      "high-concern",
+      "high-risk",
     );
   });
 

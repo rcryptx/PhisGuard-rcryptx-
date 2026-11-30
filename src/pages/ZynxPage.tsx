@@ -15,13 +15,13 @@ export function ZynxPage() {
       />
       <div className="mx-auto max-w-4xl">
         <header className="border-b border-slate-200 pb-7 dark:border-slate-800">
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-500">
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">
             Optional AI learning companion
           </p>
-          <h1 className="mt-3 text-4xl font-semibold tracking-[-0.04em] text-slate-950 sm:text-5xl">
+          <h1 className="mt-3 text-4xl font-semibold tracking-[-0.04em] text-slate-950 dark:text-white sm:text-5xl">
             ZYNX
           </h1>
-          <p className="mt-4 max-w-3xl text-base leading-7 text-slate-600">
+          <p className="mt-4 max-w-3xl text-base leading-7 text-slate-600 dark:text-slate-300">
             Ask about phishing concepts, your current lesson, assessment
             feedback, URL Inspector indicators, or navigating PhisGuard. ZYNX
             uses Gemini and is available from the assistant button throughout
@@ -29,10 +29,10 @@ export function ZynxPage() {
           </p>
         </header>
         <section className="mt-7 max-w-2xl">
-          <h2 className="text-xl font-semibold text-slate-900">
-            Your privacy and ZYNX’s limits
+          <h2 className="text-xl font-semibold text-slate-950 dark:text-white">
+            Your privacy and ZYNX's limits
           </h2>
-          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-slate-700">
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-slate-700 dark:text-slate-300">
             <li>
               Messages you send are transmitted to Google Gemini to generate a
               response. Do not send passwords, account details, or confidential
@@ -48,7 +48,7 @@ export function ZynxPage() {
             </li>
             <li>
               ZYNX has no browser, filesystem, or system tools and cannot verify
-              a URL, file, or system as safe. Use PhisGuard’s deterministic URL
+              a URL, file, or system as safe. Use PhisGuard's deterministic URL
               Inspector for structural URL analysis.
             </li>
           </ul>

@@ -1,6 +1,6 @@
 import { createContext } from "react";
 
-import type { ZynxMessage } from "./types";
+import type { ZynxMessage, ZynxAttachment } from "./types";
 
 export type ServiceState =
   "unknown" | "checking" | "available" | "unconfigured" | "offline";
@@ -19,7 +19,8 @@ export interface ZynxContextValue {
   submitName: (name: string) => boolean;
   setRememberName: (remember: boolean) => void;
   forgetName: () => void;
-  sendMessage: (content: string) => Promise<void>;
+  sendMessage: (content: string, attachments?: ZynxAttachment[]) => Promise<void>;
+  sendVoiceMessage: (audioBlob: Blob) => Promise<void>;
   retry: () => Promise<void>;
   clearConversation: () => void;
 }

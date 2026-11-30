@@ -6,6 +6,13 @@ import { lessonBySlug } from "@/features/learning/curriculum";
 import { PASSING_SCORE_PERCENTAGE } from "./scoring";
 import type { AssessmentResult, QuestionReview } from "./types";
 
+const cardBg = "bg-white dark:bg-slate-900";
+const cardBorder = "border-slate-200 dark:border-slate-800";
+const textPrimary = "text-slate-950 dark:text-white";
+const textSecondary = "text-slate-700 dark:text-slate-300";
+const textMuted = "text-slate-600 dark:text-slate-400";
+const textAccent = "text-slate-800 dark:text-slate-200";
+
 function AnswerReview({
   item,
   index,
@@ -24,48 +31,48 @@ function AnswerReview({
   const lesson = lessonBySlug(item.question.lessonSlug);
 
   return (
-    <details open={open} className="border-t border-slate-200 py-4">
-      <summary className="cursor-pointer rounded-sm py-1 text-sm font-medium text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+    <details open={open} className={`border-t ${cardBorder} py-4`}>
+      <summary className="cursor-pointer rounded-sm py-1 text-sm font-medium text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-white">
         <span className="ml-1">
           Question {index + 1} ·{" "}
           {item.outcome === "correct"
             ? "Correct"
             : item.outcome === "incorrect"
-              ? "Incorrect"
-              : "Unanswered"}
+            ? "Incorrect"
+            : "Unanswered"}
         </span>
       </summary>
       <div className="mt-4">
         {item.question.scenarioContext && (
-          <p className="text-sm leading-6 text-slate-600">
+          <p className={`text-sm leading-6 ${textMuted}`}>
             {item.question.scenarioContext}
           </p>
         )}
-        <h4 className="mt-2 font-semibold leading-6 text-slate-900">
+        <h4 className={`mt-2 font-semibold leading-6 ${textPrimary}`}>
           {item.question.prompt}
         </h4>
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-[8rem_1fr]">
-          <dt className="font-medium text-slate-600">Your answer</dt>
-          <dd className="text-slate-800">
+          <dt className={`font-medium ${textMuted}`}>Your answer</dt>
+          <dd className={textAccent}>
             {selectedAnswer?.text ?? "No answer submitted"}
           </dd>
-          <dt className="font-medium text-slate-600">Correct answer</dt>
-          <dd className="text-slate-800">
+          <dt className={`font-medium ${textMuted}`}>Correct answer</dt>
+          <dd className={textAccent}>
             {correctAnswer?.text ?? "Question data is unavailable"}
           </dd>
-          <dt className="font-medium text-slate-600">Explanation</dt>
-          <dd className="leading-6 text-slate-700">
+          <dt className={`font-medium ${textMuted}`}>Explanation</dt>
+          <dd className={`leading-6 ${textSecondary}`}>
             {item.question.explanation}
           </dd>
-          <dt className="font-medium text-slate-600">Learning objective</dt>
-          <dd className="leading-6 text-slate-700">
+          <dt className={`font-medium ${textMuted}`}>Learning objective</dt>
+          <dd className={`leading-6 ${textSecondary}`}>
             {item.question.learningObjective}
           </dd>
         </dl>
         {lesson && (
           <Link
             to={`/learn/${lesson.slug}`}
-            className="mt-4 inline-flex text-sm font-medium text-slate-800 underline decoration-slate-400 underline-offset-4 hover:text-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:hover:text-white"
+            className="mt-4 inline-flex text-sm font-medium text-slate-800 underline decoration-slate-400 underline-offset-4 hover:text-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:hover:text-white dark:text-slate-200 dark:decoration-slate-600 dark:hover:decoration-slate-300"
           >
             Revisit: {lesson.title}
           </Link>
@@ -92,36 +99,36 @@ export function AssessmentResults({
 
   return (
     <div className="mx-auto max-w-5xl">
-      <header className="border-b border-slate-200 pb-6">
-        <p className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500">
+      <header className={`border-b ${cardBorder} pb-6`}>
+        <p className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
           Results for this visit · Attempt {result.attemptNumber}
         </p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
+        <h1 className={`mt-3 text-3xl font-semibold tracking-tight ${textPrimary} sm:text-4xl`}>
           {result.assessmentTitle}
         </h1>
       </header>
 
       <section
         aria-labelledby="assessment-result-heading"
-        className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-8"
+        className={`mt-6 rounded-2xl border ${cardBorder} ${cardBg} p-5 sm:p-8`}
       >
-        <div className="flex flex-col gap-5 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-5 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
               Final score
             </p>
             <h2
               id="assessment-result-heading"
-              className="mt-2 text-5xl font-semibold tracking-tight text-slate-950"
+              className={`mt-2 text-5xl font-semibold tracking-tight ${textPrimary}`}
             >
               {result.percentage === null ? "—" : `${result.percentage}%`}
             </h2>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className={`mt-2 text-sm ${textMuted}`}>
               {result.passed ? "Passed" : "Needs improvement"} · Passing
               threshold: {PASSING_SCORE_PERCENTAGE}%
             </p>
           </div>
-          <p className="max-w-md text-sm leading-6 text-slate-600">
+          <p className={`max-w-md text-sm leading-6 ${textMuted}`}>
             This score reflects only the answers submitted in this attempt. A
             passing result is a learning checkpoint, not a certification or
             measure of professional expertise.
@@ -135,9 +142,9 @@ export function AssessmentResults({
             ["Incorrect", result.incorrectAnswers],
             ["Unanswered", result.unansweredQuestions],
           ].map(([label, count]) => (
-            <div key={label} className="border-t border-slate-300 pt-3">
-              <dt className="text-xs text-slate-600">{label}</dt>
-              <dd className="mt-1 text-2xl font-semibold text-slate-950">
+            <div key={label} className="border-t border-slate-300 pt-3 dark:border-slate-700">
+              <dt className={`text-xs ${textMuted}`}>{label}</dt>
+              <dd className={`mt-1 text-2xl font-semibold ${textPrimary}`}>
                 {count}
               </dd>
             </div>
@@ -148,15 +155,15 @@ export function AssessmentResults({
       <section aria-labelledby="topic-results-heading" className="mt-8">
         <h2
           id="topic-results-heading"
-          className="text-xl font-semibold tracking-tight text-slate-950"
+          className={`text-xl font-semibold tracking-tight ${textPrimary}`}
         >
           Topic performance
         </h2>
-        <p className="mt-2 text-sm leading-6 text-slate-600">
+        <p className={`mt-2 text-sm leading-6 ${textMuted}`}>
           Topic accuracy is correct answers divided by all questions in that
           topic; unanswered questions are not correct.
         </p>
-        <ul className="mt-4 divide-y divide-slate-200 border-y border-slate-200">
+        <ul className={`mt-4 divide-y divide-slate-200 border-y ${cardBorder} dark:divide-slate-800`}>
           {topics.map(([slug, performance]) => {
             const lesson = lessonBySlug(slug);
             return (
@@ -165,17 +172,17 @@ export function AssessmentResults({
                 className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
-                  <h3 className="font-medium text-slate-900">
+                  <h3 className={`font-medium ${textPrimary}`}>
                     {lesson?.title ?? slug}
                   </h3>
                   {performance.percentage !== null &&
                     performance.percentage < PASSING_SCORE_PERCENTAGE && (
-                      <p className="mt-1 text-xs text-slate-600">
+                      <p className={`mt-1 text-xs ${textMuted}`}>
                         Consider revisiting this topic.
                       </p>
                     )}
                 </div>
-                <p className="text-sm text-slate-700">
+                <p className={`text-sm ${textSecondary}`}>
                   {performance.percentage ?? "—"}% · {performance.correct}/
                   {performance.total} correct
                 </p>
@@ -189,11 +196,11 @@ export function AssessmentResults({
         <section aria-labelledby="difficulty-results-heading" className="mt-7">
           <h2
             id="difficulty-results-heading"
-            className="text-lg font-semibold text-slate-950"
+            className={`text-lg font-semibold ${textPrimary}`}
           >
             Difficulty breakdown
           </h2>
-          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-700">
+          <ul className={`mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm ${textSecondary}`}>
             {difficulties.map(([difficulty, performance]) => (
               <li key={difficulty}>
                 {difficulty}: {performance.correct}/{performance.total} correct
@@ -207,14 +214,14 @@ export function AssessmentResults({
       )}
 
       <section aria-labelledby="answer-review-heading" className="mt-9">
-        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
               Learn from every answer
             </p>
             <h2
               id="answer-review-heading"
-              className="mt-2 text-xl font-semibold tracking-tight text-slate-950"
+              className={`mt-2 text-xl font-semibold tracking-tight ${textPrimary}`}
             >
               Answer review
             </h2>
@@ -222,7 +229,7 @@ export function AssessmentResults({
           <button
             type="button"
             onClick={() => setReviewExpanded((expanded) => !expanded)}
-            className="text-sm font-medium text-slate-700 underline decoration-slate-400 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="text-sm font-medium text-slate-700 underline decoration-slate-400 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-slate-200 dark:decoration-slate-600 dark:hover:decoration-slate-300"
           >
             {result.review.length > 0
               ? reviewExpanded
@@ -243,7 +250,7 @@ export function AssessmentResults({
         </div>
       </section>
 
-      <div className="mt-8 flex flex-wrap gap-3 border-t border-slate-200 pt-6">
+      <div className="mt-8 flex flex-wrap gap-3 border-t border-slate-200 pt-6 dark:border-slate-800">
         <button
           type="button"
           onClick={onRetry}
@@ -254,12 +261,12 @@ export function AssessmentResults({
         <button
           type="button"
           onClick={onReturn}
-          className="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-300 bg-white px-5 py-2 text-sm font-medium text-slate-800 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-300 bg-white px-5 py-2 text-sm font-medium text-slate-800 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
         >
           Choose another assessment
         </button>
         {previousAttempts > 0 && (
-          <p className="self-center text-xs text-slate-500">
+          <p className="self-center text-xs text-slate-500 dark:text-slate-400">
             {previousAttempts} earlier{" "}
             {previousAttempts === 1 ? "attempt remains" : "attempts remain"}{" "}
             unchanged for this visit.

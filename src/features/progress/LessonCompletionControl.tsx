@@ -12,9 +12,9 @@ export function LessonCompletionControl({
   return (
     <section
       aria-label="Lesson completion"
-      className="my-6 flex flex-col gap-3 border-y border-slate-200 py-4 sm:flex-row sm:items-center sm:justify-between"
+      className="my-6 flex flex-col gap-3 border-y border-slate-200 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800"
     >
-      <p className="text-sm text-slate-700" role="status">
+      <p className="text-sm text-slate-700 dark:text-slate-300" role="status">
         {completed
           ? "Marked complete. You can reopen this lesson at any time."
           : "Finished this lesson? Mark it complete when you are ready."}

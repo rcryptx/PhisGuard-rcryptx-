@@ -7,7 +7,7 @@ import { lessonBySlug } from "@/features/learning/curriculum";
 import { getZynxErrorMessage, ZYNX_MAX_MESSAGE_LENGTH } from "./zynxApi";
 import { ZynxContext } from "./zynxContextValue";
 import type { ServiceState, ZynxContextValue } from "./zynxContextValue";
-import type { ZynxMessage, ZynxProfile } from "./types";
+import type { ZynxMessage, ZynxProfile, ZynxAttachment } from "./types";
 
 const ZYNX_MEMORY_KEY = "phisguard.zynx.profile";
 const MAX_HISTORY_MESSAGES = 12;
@@ -80,12 +80,17 @@ function describeCurrentPage(pathname: string) {
   return "PhisGuard";
 }
 
-function makeMessage(role: ZynxMessage["role"], content: string): ZynxMessage {
+function makeMessage(
+  role: ZynxMessage["role"],
+  content: string,
+  attachments?: ZynxAttachment[]
+): ZynxMessage {
   return {
     id: crypto.randomUUID(),
     role,
     content,
     createdAt: new Date().toISOString(),
+    attachments,
   };
 }
 
@@ -104,7 +109,10 @@ export function ZynxProvider({ children }: { children: ReactNode }) {
   const [serviceState, setServiceState] = useState<ServiceState>("unknown");
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [lastUserMessage, setLastUserMessage] = useState<string | null>(null);
+  const [lastUserMessage, setLastUserMessage] = useState<{
+    content: string;
+    attachments?: ZynxAttachment[];
+  } | null>(null);
 
   const checkService = useCallback(async (): Promise<ServiceState> => {
     try {
@@ -176,26 +184,43 @@ export function ZynxProvider({ children }: { children: ReactNode }) {
   }, [saveMemory]);
 
   const transmit = useCallback(
-    async (conversation: ZynxMessage[]) => {
+    async (
+      conversation: ZynxMessage[],
+      attachments?: ZynxAttachment[]
+    ) => {
       if (serviceState !== "available" || isSending) return;
       setIsSending(true);
       setError(null);
       try {
-        const response = await fetch("/api/zynx/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            messages: (() => {
+        const formData = new FormData();
+        formData.append(
+          "messages",
+          JSON.stringify(
+            (() => {
               const history = conversation.slice(-MAX_HISTORY_MESSAGES);
               if (history[0]?.role === "assistant") history.shift();
               return history.map((message) => ({
                 role: message.role === "assistant" ? "model" : "user",
                 content: message.content,
+                attachments: message.attachments,
               }));
-            })(),
-            displayName,
-            pageContext: describeCurrentPage(pathname),
-          }),
+            })()
+          )
+        );
+        formData.append("displayName", displayName);
+        formData.append("pageContext", describeCurrentPage(pathname));
+
+        if (attachments && attachments.length > 0) {
+          for (const attachment of attachments) {
+            if (attachment.file) {
+              formData.append("attachments", attachment.file, attachment.name || "attachment");
+            }
+          }
+        }
+
+        const response = await fetch("/api/zynx/chat", {
+          method: "POST",
+          body: formData,
         });
         const result: unknown = await response.json();
         if (!response.ok) {
@@ -228,27 +253,72 @@ export function ZynxProvider({ children }: { children: ReactNode }) {
   );
 
   const sendMessage = useCallback(
-    async (content: string) => {
+    async (content: string, attachments?: ZynxAttachment[]) => {
       const trimmed = content.trim();
       if (
-        trimmed.length === 0 ||
+        (trimmed.length === 0 && (!attachments || attachments.length === 0)) ||
         trimmed.length > ZYNX_MAX_MESSAGE_LENGTH ||
         isSending
       ) {
         return;
       }
-      const userMessage = makeMessage("user", trimmed);
+      const userMessage = makeMessage("user", trimmed, attachments);
       const nextMessages = [...messages, userMessage];
       setMessages(nextMessages);
-      setLastUserMessage(trimmed);
-      await transmit(nextMessages);
+      setLastUserMessage({ content: trimmed, attachments });
+      await transmit(nextMessages, attachments);
     },
     [isSending, messages, transmit],
   );
 
+  const sendVoiceMessage = useCallback(
+    async (audioBlob: Blob) => {
+      if (isSending) return;
+      setIsSending(true);
+      setError(null);
+      try {
+        const formData = new FormData();
+        formData.append("audio", audioBlob, "voice-message.webm");
+        formData.append("displayName", displayName);
+        formData.append("pageContext", describeCurrentPage(pathname));
+
+        const response = await fetch("/api/zynx/voice", {
+          method: "POST",
+          body: formData,
+        });
+        const result: unknown = await response.json();
+        if (!response.ok) {
+          throw new Error(getZynxErrorMessage(result));
+        }
+        const reply =
+          typeof result === "object" && result !== null && "reply" in result
+            ? result.reply
+            : undefined;
+        if (
+          typeof result !== "object" ||
+          result === null ||
+          typeof reply !== "string" ||
+          reply.trim() === ""
+        ) {
+          throw new Error("ZYNX returned an empty or invalid response.");
+        }
+        setMessages((current) => [...current, makeMessage("assistant", reply)]);
+      } catch (reason) {
+        setError(
+          reason instanceof Error
+            ? reason.message
+            : "ZYNX could not process the voice message. Please try again.",
+        );
+      } finally {
+        setIsSending(false);
+      }
+    },
+    [displayName, isSending, pathname],
+  );
+
   const retry = useCallback(async () => {
     if (!lastUserMessage || isSending) return;
-    await transmit(messages);
+    await transmit(messages, lastUserMessage.attachments);
   }, [isSending, lastUserMessage, messages, transmit]);
 
   const clearConversation = useCallback(() => {
@@ -281,6 +351,7 @@ export function ZynxProvider({ children }: { children: ReactNode }) {
       setRememberName,
       forgetName,
       sendMessage,
+      sendVoiceMessage,
       retry,
       clearConversation,
     }),
@@ -299,6 +370,7 @@ export function ZynxProvider({ children }: { children: ReactNode }) {
       setRememberName,
       forgetName,
       sendMessage,
+      sendVoiceMessage,
       retry,
       clearConversation,
     ],

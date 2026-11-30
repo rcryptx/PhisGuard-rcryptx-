@@ -1,5 +1,26 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Bot, RotateCcw, Send, X, Sparkles, Loader2 } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import {
+  Bot,
+  Mic,
+  MicOff,
+  Paperclip,
+  RotateCcw,
+  Send,
+  X,
+  Sparkles,
+  Loader2,
+  Image,
+  Volume2,
+  Copy,
+  Check,
+} from "lucide-react";
 
 import { ZYNX_MAX_MESSAGE_LENGTH } from "./zynxApi";
 import { useZynx } from "./useZynx";
@@ -16,10 +37,31 @@ function formatMessageTime(createdAt: string) {
 
 function MessageBubble({
   message,
+  onCopy,
 }: {
-  message: { id: string; role: "user" | "assistant"; content: string; createdAt: string };
+  message: {
+    id: string;
+    role: "user" | "assistant";
+    content: string;
+    createdAt: string;
+    attachments?: Array<{
+      id: string;
+      type: "image" | "audio";
+      url: string;
+      name?: string;
+      mimeType?: string;
+    }>;
+  };
+  onCopy: (content: string) => void;
 }) {
   const isUser = message.role === "user";
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = useCallback(() => {
+    onCopy(message.content);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }, [message.content, onCopy]);
 
   return (
     <div
@@ -36,18 +78,63 @@ function MessageBubble({
         </div>
       )}
       <div
-        className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-6 shadow-sm ${
+        className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-6 shadow-sm ${
           isUser
             ? "rounded-br-md bg-brand-primary text-white dark:bg-brand-primary-hover"
             : "rounded-bl-md border border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
         }`}
       >
-        <p
-          className="whitespace-pre-wrap break-words"
-          aria-label={isUser ? "Your message" : "ZYNX response"}
-        >
-          {message.content}
-        </p>
+        <div className="flex gap-2">
+          <div className="flex-1 min-w-0">
+            {message.attachments && message.attachments.length > 0 && (
+              <div className="mb-2 flex flex-wrap gap-2">
+                {message.attachments.map((attachment) =>
+                  attachment.type === "image" ? (
+                    <div key={attachment.id} className="relative">
+                      <img
+                        src={attachment.url}
+                        alt={attachment.name || "Uploaded image"}
+                        className="max-h-48 rounded-lg border border-slate-200 dark:border-slate-700"
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      key={attachment.id}
+                      className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                    >
+                      <Volume2 size={16} strokeWidth={2} className="text-brand-primary" />
+                      <span className="truncate max-w-40">{attachment.name || "Voice message"}</span>
+                    </div>
+                  )
+                )}
+              </div>
+            )}
+            <p
+              className="whitespace-pre-wrap break-words"
+              aria-label={isUser ? "Your message" : "ZYNX response"}
+            >
+              {message.content}
+            </p>
+          </div>
+          {!isUser && (
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="flex-shrink-0 opacity-0 transition-opacity hover:opacity-100 group-hover:opacity-100 text-slate-400 hover:text-brand-primary dark:text-slate-500 dark:hover:text-brand-primary p-1 rounded"
+              aria-label="Copy message"
+              title="Copy"
+            >
+              {copied ? (
+                <Check size={14} strokeWidth={2.5} className="text-brand-primary" />
+              ) : (
+                <Copy size={14} strokeWidth={2} />
+              )}
+            </button>
+          )}
+        </div>
         <time
           dateTime={message.createdAt}
           title={new Date(message.createdAt).toLocaleString()}
@@ -105,7 +192,7 @@ function WelcomeMessage({ displayName }: { displayName?: string }) {
       >
         <Bot size={16} strokeWidth={2} className="text-brand-primary" />
       </div>
-      <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+      <div className="max-w-[90%] rounded-2xl rounded-bl-md border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
         {displayName ? (
           <>
             Hi, <strong>{displayName}</strong>. I'm ZYNX, your PhisGuard learning
@@ -142,7 +229,7 @@ function ErrorMessage({
       >
         <Sparkles size={16} strokeWidth={2} className="text-red-600 dark:text-red-400" />
       </div>
-      <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-red-300 bg-red-50 px-4 py-3 text-sm leading-5 text-red-900 dark:border-red-900 dark:bg-red-950/60 dark:text-red-200">
+      <div className="max-w-[90%] rounded-2xl rounded-bl-md border border-red-300 bg-red-50 px-4 py-3 text-sm leading-5 text-red-900 dark:border-red-900 dark:bg-red-950/60 dark:text-red-200">
         <p>{error}</p>
         {serviceState === "available" && lastMessageRole === "user" && (
           <button
@@ -156,6 +243,196 @@ function ErrorMessage({
         )}
       </div>
     </div>
+  );
+}
+
+function AttachmentPreview({
+  file,
+  onRemove,
+}: {
+  file: File;
+  onRemove: () => void;
+}) {
+  const objectUrl = useMemo(() => {
+    if (file.type.startsWith("image/")) {
+      return URL.createObjectURL(file);
+    }
+    return null;
+  }, [file]);
+
+  useEffect(() => {
+    return () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [objectUrl]);
+
+  return (
+    <div className="relative h-20 w-20 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 flex-shrink-0">
+      {objectUrl ? (
+        <img
+          src={objectUrl}
+          alt={file.name}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <div className="h-full w-full flex items-center justify-center bg-slate-100 dark:bg-slate-800">
+          <Image size={24} strokeWidth={1.5} className="text-slate-400" />
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={onRemove}
+        className="absolute top-1 right-1 h-5 w-5 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70 transition-colors"
+        aria-label={`Remove ${file.name}`}
+      >
+        <X size={12} strokeWidth={2} />
+      </button>
+    </div>
+  );
+}
+
+function VoiceRecorder({
+  onRecordingComplete,
+  disabled,
+}: {
+  onRecordingComplete: (blob: Blob) => void;
+  disabled?: boolean;
+}) {
+  const [recording, setRecording] = useState(false);
+  const [recordingTime, setRecordingTime] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<BlobPart[]>([]);
+  const timerRef = useRef<number | null>(null);
+
+  const startRecording = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorderRef.current = new MediaRecorder(stream, {
+        mimeType: "audio/webm;codecs=opus",
+      });
+      chunksRef.current = [];
+
+      mediaRecorderRef.current.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          chunksRef.current.push(event.data);
+        }
+      };
+
+      mediaRecorderRef.current.onstop = () => {
+        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+        onRecordingComplete(blob);
+        stream.getTracks().forEach((track) => track.stop());
+      };
+
+      mediaRecorderRef.current.start(100);
+      setRecording(true);
+      setRecordingTime(0);
+      timerRef.current = window.setInterval(() => {
+        setRecordingTime((t) => t + 1);
+      }, 1000);
+    } catch (err) {
+      console.error("Failed to start recording:", err);
+      alert("Could not access microphone. Please check permissions.");
+    }
+  }, [onRecordingComplete]);
+
+  const stopRecording = useCallback(() => {
+    if (mediaRecorderRef.current && recording) {
+      mediaRecorderRef.current.stop();
+      setRecording(false);
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+      }
+    }
+  }, [recording]);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
+
+  return (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={recording ? stopRecording : startRecording}
+        disabled={disabled || (!recording && !navigator.mediaDevices?.getUserMedia)}
+        className={`inline-flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
+          recording
+            ? "bg-red-500 text-white animate-pulse"
+            : "bg-brand-primary/10 text-brand-primary hover:bg-brand-primary/20"
+        }`}
+        aria-label={recording ? "Stop recording" : "Start voice recording"}
+        aria-pressed={recording}
+      >
+        {recording ? (
+          <MicOff size={20} strokeWidth={2} />
+        ) : (
+          <Mic size={20} strokeWidth={2} />
+        )}
+      </button>
+      {recording && (
+        <span className="text-sm font-mono text-slate-600 dark:text-slate-400">
+          {Math.floor(recordingTime / 60)
+            .toString()
+            .padStart(2, "0")}:{(recordingTime % 60).toString().padStart(2, "0")}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function AutoResizeTextarea({
+  value,
+  onChange,
+  onKeyDown,
+  placeholder,
+  disabled,
+  maxLength,
+  ref,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+  placeholder: string;
+  disabled?: boolean;
+  maxLength: number;
+  ref?: React.Ref<HTMLTextAreaElement>;
+}) {
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (ref) {
+      if (typeof ref === "function") ref(textareaRef.current);
+      else ref.current = textareaRef.current;
+    }
+  }, [ref]);
+
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (textarea) {
+      textarea.style.height = "auto";
+      textarea.style.height = `${Math.min(textarea.scrollHeight, 120)}px`;
+    }
+  }, [value]);
+
+  return (
+    <textarea
+      ref={textareaRef}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={onKeyDown}
+      placeholder={placeholder}
+      disabled={disabled}
+      maxLength={maxLength}
+      rows={1}
+      className={`${fieldClassName} min-h-[48px] max-h-[120px] resize-none transition-all bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm`}
+      style={{
+        lineHeight: "1.5",
+        fontSize: "0.875rem",
+      }}
+    />
   );
 }
 
@@ -175,18 +452,21 @@ export function ZynxAssistant() {
     setRememberName,
     forgetName,
     sendMessage,
+    sendVoiceMessage,
     retry,
     clearConversation,
   } = useZynx();
   const [nameInput, setNameInput] = useState("");
   const [messageInput, setMessageInput] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
+  const [attachments, setAttachments] = useState<File[]>([]);
   const messageInputRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isSending, error, memoryNotice]);
+  }, [messages, isSending, error, memoryNotice, attachments]);
 
   useEffect(() => {
     if (!open) return;
@@ -197,25 +477,94 @@ export function ZynxAssistant() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, closeAssistant]);
 
-  function handleNameSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const submitted = submitName(nameInput);
-    setNameError(
-      submitted ? null : "Enter a name or nickname of up to 48 characters.",
-    );
-    if (submitted) {
-      setNameInput("");
-    }
-  }
+  const handleNameSubmit = useCallback(
+    (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      const submitted = submitName(nameInput);
+      setNameError(
+        submitted ? null : "Enter a name or nickname of up to 48 characters.",
+      );
+      if (submitted) {
+        setNameInput("");
+      }
+    },
+    [nameInput, submitName],
+  );
 
-  async function handleMessageSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const message = messageInput.trim();
-    if (!message || message.length > ZYNX_MAX_MESSAGE_LENGTH) return;
-    setMessageInput("");
-    await sendMessage(message);
-    messageInputRef.current?.focus();
-  }
+  const handleMessageSubmit = useCallback(
+    async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      const message = messageInput.trim();
+      if (
+        (message.length === 0 && attachments.length === 0) ||
+        message.length > ZYNX_MAX_MESSAGE_LENGTH
+      )
+        return;
+
+      const attachmentObjects = attachments.map((file) => ({
+        id: crypto.randomUUID(),
+        type: file.type.startsWith("image/") ? ("image" as const) : ("audio" as const),
+        url: URL.createObjectURL(file),
+        name: file.name,
+        mimeType: file.type,
+        file,
+      }));
+
+      setMessageInput("");
+      setAttachments([]);
+      await sendMessage(message, attachmentObjects);
+      messageInputRef.current?.focus();
+    },
+    [messageInput, attachments, sendMessage],
+  );
+
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        if (messageInput.trim().length > 0 || attachments.length > 0) {
+          handleMessageSubmit(event as unknown as FormEvent<HTMLFormElement>);
+        }
+      }
+    },
+    [messageInput, attachments, handleMessageSubmit],
+  );
+
+  const handleFileSelect = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const files = Array.from(event.target.files || []);
+      const validFiles = files.filter((file) => {
+        const validTypes = [
+          "image/jpeg",
+          "image/png",
+          "image/gif",
+          "image/webp",
+          "audio/webm",
+          "audio/mp3",
+          "audio/wav",
+        ];
+        return validTypes.includes(file.type);
+      });
+      setAttachments((prev) => [...prev, ...validFiles].slice(0, 5));
+      event.target.value = "";
+    },
+    [],
+  );
+
+  const removeAttachment = useCallback((index: number) => {
+    setAttachments((prev) => prev.filter((_, i) => i !== index));
+  }, []);
+
+  const handleVoiceRecordingComplete = useCallback(
+    (blob: Blob) => {
+      sendVoiceMessage(blob);
+    },
+    [sendVoiceMessage],
+  );
+
+  const copyToClipboard = useCallback((text: string) => {
+    navigator.clipboard.writeText(text).catch(console.error);
+  }, []);
 
   return (
     <>
@@ -235,7 +584,7 @@ export function ZynxAssistant() {
         <aside
           id="zynx-assistant-panel"
           aria-labelledby="zynx-panel-title"
-          className="fixed inset-x-3 bottom-[4.75rem] z-40 flex max-h-[min(42rem,calc(100dvh-6rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-950 sm:inset-x-auto sm:right-4 sm:w-[min(28rem,calc(100vw-2rem))]"
+          className="fixed inset-x-3 bottom-[4.75rem] z-40 flex max-h-[min(42rem,calc(100dvh-6rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-950 sm:inset-x-auto sm:right-4 sm:w-[min(22rem,calc(100vw-2rem))]"
         >
           <header className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 backdrop-blur-sm">
             <div className="flex items-center gap-3">
@@ -280,7 +629,7 @@ export function ZynxAssistant() {
                 </div>
                 <div
                   role="status"
-                  className="max-w-[85%] rounded-2xl rounded-bl-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-5 text-amber-950 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
+                  className="max-w-[90%] rounded-2xl rounded-bl-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-5 text-amber-950 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
                 >
                   {memoryNotice}
                 </div>
@@ -295,7 +644,7 @@ export function ZynxAssistant() {
                 >
                   <Bot size={16} strokeWidth={2} className="text-brand-primary" />
                 </div>
-                <form className="max-w-[85%] space-y-3" onSubmit={handleNameSubmit}>
+                <form className="max-w-[90%] space-y-3" onSubmit={handleNameSubmit}>
                   <label
                     htmlFor="zynx-name"
                     className="block text-xs font-medium text-slate-700 dark:text-slate-300"
@@ -340,7 +689,7 @@ export function ZynxAssistant() {
             ) : (
               <>
                 {messages.map((message) => (
-                  <MessageBubble key={message.id} message={message} />
+                  <MessageBubble key={message.id} message={message} onCopy={copyToClipboard} />
                 ))}
 
                 {isSending && <TypingIndicator />}
@@ -350,7 +699,7 @@ export function ZynxAssistant() {
                     error={error}
                     serviceState={serviceState}
                     lastMessageRole={messages.at(-1)?.role}
-                    onRetry={() => void retry()}
+                    onRetry={retry}
                   />
                 )}
 
@@ -359,11 +708,11 @@ export function ZynxAssistant() {
             )}
           </div>
 
-          <div className="border-t border-slate-200 p-4 dark:border-slate-800 bg-white/50 dark:bg-slate-950/50 backdrop-blur-sm">
+          <div className="border-t border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-950/50 backdrop-blur-sm">
             {serviceState === "checking" && (
               <p
                 role="status"
-                className="mb-3 text-xs text-center text-slate-600 dark:text-slate-400"
+                className="mb-3 text-xs text-center text-slate-600 dark:text-slate-400 p-4"
               >
                 Checking assistant availability…
               </p>
@@ -392,68 +741,100 @@ export function ZynxAssistant() {
             )}
 
             {displayName && (
-              <form className="flex gap-2" onSubmit={handleMessageSubmit}>
-                <label className="sr-only" htmlFor="zynx-message">
-                  Message ZYNX
-                </label>
-                <div className="flex-1 relative">
-                  <textarea
-                    id="zynx-message"
-                    ref={messageInputRef}
-                    rows={1}
-                    maxLength={ZYNX_MAX_MESSAGE_LENGTH}
-                    value={messageInput}
-                    onChange={(event) => setMessageInput(event.target.value)}
-                    placeholder="Ask a cybersecurity or PhisGuard question…"
-                    className={`${fieldClassName} min-h-[48px] max-h-[120px] resize-none transition-all pr-14 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm`}
+              <div className="p-4 space-y-3">
+                {attachments.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {attachments.map((file, index) => (
+                      <AttachmentPreview
+                        key={`${file.name}-${index}`}
+                        file={file}
+                        onRemove={() => removeAttachment(index)}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                <form className="flex gap-2" onSubmit={handleMessageSubmit}>
+                  <label className="sr-only" htmlFor="zynx-message">
+                    Message ZYNX
+                  </label>
+                  <div className="flex-1 relative flex items-end gap-2">
+                    <div className="flex-1 relative">
+                      <AutoResizeTextarea
+                        ref={messageInputRef}
+                        value={messageInput}
+                        onChange={setMessageInput}
+                        onKeyDown={handleKeyDown}
+                        placeholder="Message ZYNX…"
+                        disabled={
+                          serviceState !== "available" ||
+                          isSending ||
+                          Boolean(error)
+                        }
+                        maxLength={ZYNX_MAX_MESSAGE_LENGTH}
+                      />
+                    </div>
+                    <div className="flex items-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={
+                          serviceState !== "available" ||
+                          isSending ||
+                          Boolean(error) ||
+                          attachments.length >= 5
+                        }
+                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-primary/10 text-brand-primary hover:bg-brand-primary/20 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        aria-label="Attach image or file"
+                      >
+                        <Paperclip size={20} strokeWidth={1.75} />
+                      </button>
+                      <VoiceRecorder
+                        onRecordingComplete={handleVoiceRecordingComplete}
+                        disabled={
+                          serviceState !== "available" ||
+                          isSending ||
+                          Boolean(error)
+                        }
+                      />
+                      <input
+                        type="file"
+                        ref={fileInputRef}
+                        accept="image/*,audio/*"
+                        onChange={handleFileSelect}
+                        className="hidden"
+                        multiple
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
                     disabled={
                       serviceState !== "available" ||
                       isSending ||
-                      Boolean(error)
+                      Boolean(error) ||
+                      (messageInput.trim().length === 0 && attachments.length === 0)
                     }
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" && !event.shiftKey) {
-                        event.preventDefault();
-                        if (messageInput.trim().length > 0) {
-                          handleMessageSubmit(event as unknown as FormEvent<HTMLFormElement>);
-                        }
-                      }
-                    }}
-                  />
-                  <div className="absolute right-3 bottom-2 flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500 pointer-events-none">
-                    <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono text-[10px]">Shift</kbd>
-                    <span className="text-slate-300 dark:text-slate-600">+</span>
-                    <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono text-[10px]">Enter</kbd>
-                    <span className="text-slate-300 dark:text-slate-600">new line</span>
-                  </div>
-                </div>
-                <button
-                  type="submit"
-                  disabled={
-                    serviceState !== "available" ||
-                    isSending ||
-                    Boolean(error) ||
-                    messageInput.trim().length === 0
-                  }
-                  className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 self-end rounded-xl border border-brand-primary bg-brand-primary px-4 text-sm font-medium text-white hover:bg-brand-primary-hover disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 transition-all group"
-                >
-                  {isSending ? (
-                    <>
-                      <Loader2 aria-hidden="true" size={16} strokeWidth={2} className="animate-spin" />
-                      <span>Sending</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send aria-hidden="true" size={16} strokeWidth={1.75} className="group-hover:translate-x-0.5 transition-transform" />
-                      <span>Send</span>
-                    </>
-                  )}
-                </button>
-              </form>
+                    className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 self-end rounded-xl border border-brand-primary bg-brand-primary px-4 text-sm font-medium text-white hover:bg-brand-primary-hover disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 transition-all group"
+                  >
+                    {isSending ? (
+                      <>
+                        <Loader2 aria-hidden="true" size={16} strokeWidth={2} className="animate-spin" />
+                        <span>Sending</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send aria-hidden="true" size={16} strokeWidth={1.75} className="group-hover:translate-x-0.5 transition-transform" />
+                        <span>Send</span>
+                      </>
+                    )}
+                  </button>
+                </form>
+              </div>
             )}
 
             {displayName && (
-              <p className="mt-3 text-xs leading-5 text-center text-slate-500 dark:text-slate-400">
+              <p className="mx-4 mt-3 text-xs leading-5 text-center text-slate-500 dark:text-slate-400 px-4">
                 Messages are sent to Google Gemini. Don't include passwords,
                 account details, or other sensitive information. ZYNX is
                 educational and cannot confirm that a URL, file, or system is
@@ -462,7 +843,7 @@ export function ZynxAssistant() {
             )}
 
             {displayName && (
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+              <div className="mx-4 mt-3 mb-4 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-600 dark:text-slate-400 px-4">
                 <label className="flex items-center gap-2">
                   <input
                     type="checkbox"
